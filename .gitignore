@@ -1,0 +1,4 @@
+*.kml
+*.kmz
+/hail-preview.json
+/preview/hail-preview.json
