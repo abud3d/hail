@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, follow">
+<title>معاينة دليل حائل</title>
+<link rel="stylesheet" href="./site.css">
+<script defer src="./data.js"></script>
+<script defer src="./site.js"></script>
+</head>
+<body>
+<header><div class="wrap top"><a class="brand" href="./index.html">دليل حائل</a><button id="theme" type="button">تبديل المظهر</button></div></header>
+<main class="wrap">
+<section class="hero">
+  <h1>دليل حائل الجغرافي</h1>
+  <p>تصفّح المواقع والمسارات حسب الاسم أو القسم.</p>
+  <div class="tools">
+    <label class="upload">فتح ملف KML أو JSON <input id="file" type="file" accept=".kml,.json,application/json,application/vnd.google-earth.kml+xml"></label>
+    <button id="export" type="button" disabled>تنزيل JSON</button>
+    <a href="https://www.google.com/maps/d/kml?mid=18fBeGiAoVbLTGNcJoXR2NQUpuaInXepi&amp;forcekml=1" rel="noreferrer">تنزيل ملف الخريطة المصدر</a>
+  </div>
+  <p id="status" role="status">افتح ملفًا محليًا لعرض بياناته في هذه الجلسة.</p>
+</section>
+<section aria-labelledby="listing">
+  <h2 id="listing">المواقع والمسارات</h2>
+  <div class="filters">
+    <label>اسم الموقع<input type="search" id="search" placeholder="ابحث عن موقع"></label>
+    <label>القسم<select id="category"></select></label>
+    <label>الهندسة<select id="type"><option value="">الكل</option><option value="Point">نقطة</option><option value="LineString">مسار</option></select></label>
+    <label>الترتيب<select id="sort"><option value="asc">الاسم تصاعديًا</option><option value="desc">الاسم تنازليًا</option></select></label>
+  </div>
+  <p id="count" role="status"></p>
+  <div id="cards" class="cards"></div>
+  <nav id="pages" aria-label="الصفحات" class="tools" hidden><button id="prev">السابق</button><span id="page"></span><button id="next">التالي</button></nav>
+</section>
+</main>
+<dialog id="detail" aria-labelledby="detail-name"><article>
+<button id="close" type="button">إغلاق</button>
+<h2 id="detail-name"></h2><p id="detail-category"></p><p id="detail-description"></p>
+<p id="detail-coordinates" dir="ltr"></p>
+<div class="tools"><button id="show-map" type="button">عرض الرسم الجغرافي</button><a id="external-map" rel="noopener noreferrer" target="_blank">فتح الإحداثيات في الخرائط</a></div>
+<canvas id="map" width="720" height="360" aria-label="رسم هندسة الموقع" hidden></canvas>
+</article></dialog>
+<footer class="wrap">معاينة HAIL · v0.2.0</footer>
+</body>
+</html>
