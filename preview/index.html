@@ -16,11 +16,12 @@
   <h1>دليل حائل الجغرافي</h1>
   <p>تصفّح المواقع والمسارات حسب الاسم أو القسم.</p>
   <div class="tools">
+    <button id="load-source" type="button">عرض بيانات حائل</button>
     <label class="upload">فتح ملف KML أو JSON <input id="file" type="file" accept=".kml,.json,application/json,application/vnd.google-earth.kml+xml"></label>
     <button id="export" type="button" disabled>تنزيل JSON</button>
-    <a href="https://www.google.com/maps/d/kml?mid=18fBeGiAoVbLTGNcJoXR2NQUpuaInXepi&amp;forcekml=1" rel="noreferrer">تنزيل ملف الخريطة المصدر</a>
+    <a id="source-download" href="https://www.google.com/maps/d/kml?mid=18fBeGiAoVbLTGNcJoXR2NQUpuaInXepi&amp;forcekml=1" rel="noreferrer">تنزيل ملف الخريطة المصدر</a>
   </div>
-  <p id="status" role="status">افتح ملفًا محليًا لعرض بياناته في هذه الجلسة.</p>
+  <p id="status" role="status">اضغط «عرض بيانات حائل» لجلب المواقع والمسارات من الخريطة الأصلية.</p>
 </section>
 <section aria-labelledby="listing">
   <h2 id="listing">المواقع والمسارات</h2>

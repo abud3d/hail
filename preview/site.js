@@ -99,6 +99,32 @@ function drawMap() {
   else ctx.stroke();
 }
 
+function showImport(data) {
+  load(data);
+  const format = number => number.toLocaleString('ar-SA-u-nu-arab');
+  $('status').textContent = `تم تحميل ${format(data.places.length)} سجلًا · دُمج ${format(data.merged)} · تعذرت قراءة ${format(data.skipped)}.`;
+}
+
+$('load-source').addEventListener('click', async () => {
+  const request = ++fileRequest;
+  const button = $('load-source');
+  button.disabled = true;
+  $('status').textContent = 'يجري جلب بيانات حائل من الخريطة الأصلية…';
+  try {
+    const source = $('source-download').href;
+    const response = await fetch(source, {credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000)});
+    if (!response.ok) throw new Error();
+    const file = await response.blob();
+    if (file.size > HailData.maxSize) throw new Error();
+    const contents = await file.text();
+    if (request === fileRequest) showImport(HailData.readKml(contents));
+  } catch {
+    if (request === fileRequest) $('status').textContent = 'تعذر جلب المصدر مباشرة. نزّل ملف الخريطة ثم افتحه من جهازك.';
+  } finally {
+    button.disabled = false;
+  }
+});
+
 $('file').addEventListener('change', async () => {
   const file = $('file').files[0];
   if (!file) return;
@@ -109,8 +135,7 @@ $('file').addEventListener('change', async () => {
     const contents = await file.text();
     if (request !== fileRequest) return;
     const data = /\.json$/i.test(file.name) ? HailData.readJson(contents) : HailData.readKml(contents);
-    load(data);
-    $('status').textContent = `تم تحميل ${data.places.length.toLocaleString('ar-SA-u-nu-arab')} سجلًا · دُمج ${data.merged.toLocaleString('ar-SA-u-nu-arab')} · تعذرت قراءة ${data.skipped.toLocaleString('ar-SA-u-nu-arab')}.`;
+    showImport(data);
   } catch (error) {
     if (request === fileRequest) $('status').textContent = error.message;
   } finally {
