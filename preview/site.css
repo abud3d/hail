@@ -66,3 +66,18 @@ footer { padding-block: 1.75rem; color: var(--muted); }
 .atlas-controls { position: absolute; top: .65rem; right: .65rem; display: grid; gap: .3rem; }
 .atlas-controls button { min-width: 2.65rem; font-weight: 750; }
 .atlas-credit { position: absolute; bottom: 0; left: 0; background: var(--panel); padding: .16rem .35rem; font-size: .75rem; }
+
+.atlas-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 22rem); gap: .75rem; margin-block-start: .65rem; }
+.atlas-layout #atlas-view { margin: 0; }
+.atlas-list { height: clamp(23rem, 60vh, 42rem); overflow: auto; padding: .85rem; background: var(--panel); border: 1px solid var(--line); border-radius: 1rem; }
+.atlas-list h3, .atlas-list p { margin: 0 0 .45rem; }
+.atlas-list ul { margin: 0; padding: 0; list-style: none; }
+.atlas-list li { display: flex; align-items: center; gap: .4rem; padding-block: .35rem; border-block-start: 1px solid var(--line); }
+.atlas-list li button:first-child { flex: 1; text-align: start; overflow-wrap: anywhere; color: var(--link); }
+.atlas-list li button:last-child { flex: none; }
+#atlas-location { margin-block: .5rem; }
+#nearest-atlas { color: var(--link); font-weight: 700; }
+@media (max-width: 48rem) {
+  .atlas-layout { grid-template-columns: 1fr; }
+  .atlas-list { height: auto; max-height: 17rem; }
+}

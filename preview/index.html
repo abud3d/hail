@@ -24,14 +24,24 @@
 </section>
 <section id="atlas" aria-labelledby="atlas-title" hidden>
   <div class="section-head"><h2 id="atlas-title">خريطة حائل التفاعلية</h2>
-  <button id="fit-atlas" type="button">عرض كل النتائج على الخريطة</button></div>
+  <div class="tools"><button id="locate-atlas" type="button">موقعي وأقرب مكان</button>
+  <button id="fit-atlas" type="button">عرض كل النتائج</button></div></div>
+  <p id="atlas-location" role="status" hidden></p>
+  <button id="nearest-atlas" type="button" hidden></button>
+  <div class="atlas-layout">
   <div id="atlas-view">
     <div id="atlas-tiles" aria-hidden="true"></div>
     <canvas id="atlas-points" tabindex="0" aria-label="خريطة نتائج البحث. استخدم مفاتيح الاتجاه للتحريك وعلامتي الجمع والطرح للتكبير."></canvas>
     <div class="atlas-controls"><button id="zoom-in" type="button" aria-label="تكبير">+</button><button id="zoom-out" type="button" aria-label="تصغير">−</button></div>
     <a class="atlas-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
   </div>
-  <p id="atlas-count" class="muted"></p>
+  <aside class="atlas-list" aria-labelledby="atlas-list-title">
+    <h3 id="atlas-list-title">الأماكن ضمن الخريطة</h3>
+    <p id="atlas-count" class="muted" aria-live="polite"></p>
+    <ul id="atlas-places"></ul>
+    <button id="atlas-more" type="button" hidden>عرض المزيد</button>
+  </aside>
+  </div>
 </section>
 <section aria-labelledby="listing">
   <div class="section-head"><h2 id="listing">المواقع والمسارات</h2>
@@ -60,7 +70,7 @@
 <button id="close" type="button">إغلاق</button>
 <h2 id="detail-name"></h2><p id="detail-category"></p><p id="detail-description"></p>
 <p id="detail-coordinates" dir="ltr"></p>
-<div class="tools"><button id="show-map" type="button">عرض الرسم الجغرافي</button><a id="external-map" rel="noopener noreferrer" target="_blank">فتح الإحداثيات في الخرائط</a></div>
+<div class="tools"><button id="focus-map" type="button">أظهر المكان على الخريطة</button><button id="show-map" type="button">عرض الرسم الجغرافي</button><a id="external-map" rel="noopener noreferrer" target="_blank">فتح الإحداثيات في الخرائط</a></div>
 <canvas id="map" width="720" height="360" aria-label="رسم هندسة الموقع" hidden></canvas>
 </article></dialog>
 <footer class="wrap">معاينة HAIL · v0.2.0</footer>

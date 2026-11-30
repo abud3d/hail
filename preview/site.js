@@ -34,7 +34,7 @@ function render() {
     heading.append(button(place.name, () => showDetails(place)));
     const categoryList = document.createElement('p');
     categoryList.textContent = place.categories.join(' · ');
-    article.append(typeLabel, heading, categoryList);
+    article.append(typeLabel, heading, categoryList, button('أظهر على الخريطة', () => focusPlace(place)));
     cards.append(article);
   }
   $('cards').replaceChildren(cards);
@@ -132,15 +132,25 @@ async function loadSource() {
 
 $('load-source').addEventListener('click', loadSource);
 $('open-atlas').addEventListener('click', () => {
+  setAtlasOpen($('atlas').hidden);
+});
+
+function setAtlasOpen(open) {
   const atlas = $('atlas');
   const button = $('open-atlas');
-  atlas.hidden = !atlas.hidden;
+  atlas.hidden = !open;
   button.setAttribute('aria-expanded', String(!atlas.hidden));
   button.textContent = atlas.hidden ? 'افتح الخريطة' : 'إخفاء الخريطة';
   atlasMap.setVisible(!atlas.hidden);
   if (atlas.hidden) return;
   atlas.scrollIntoView({block: 'start'});
-});
+}
+
+function focusPlace(place) {
+  if ($('atlas').hidden) setAtlasOpen(true);
+  atlasMap.focusPlace(place);
+  $('atlas-view').scrollIntoView({block: 'nearest'});
+}
 
 $('file').addEventListener('change', async () => {
   const file = $('file').files[0];
@@ -175,6 +185,10 @@ for (const id of ['search', 'category', 'type', 'sort']) {
 $('prev').addEventListener('click', () => { page--; render(); $('listing').scrollIntoView(); });
 $('next').addEventListener('click', () => { page++; render(); $('listing').scrollIntoView(); });
 $('close').addEventListener('click', () => $('detail').close());
+$('focus-map').addEventListener('click', () => {
+  $('detail').close();
+  focusPlace(selected);
+});
 $('show-map').addEventListener('click', drawMap);
 $('theme').addEventListener('click', () => {
   const root = document.documentElement;
@@ -187,3 +201,8 @@ else {
   $('status').textContent = 'افتح أدوات البيانات واختر ملف KML أو JSON من جهازك.';
   document.querySelector('.data-tools').open = true;
 }
+
+if (location.hash === '#atlas') setAtlasOpen(true);
+window.addEventListener('hashchange', () => {
+  if (location.hash === '#atlas' && $('atlas').hidden) setAtlasOpen(true);
+});
