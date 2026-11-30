@@ -24,7 +24,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   let position, selected, inView = [], shown = 0;
   let center = project([41.69, 27.52]);
   let routePoints = [], routes = [], routeRequest = 0, savedView = '';
-  let savedMarkers = null, searchView, watchId, following = false;
+  let savedMarkers = null, searchView, watchId, following = false, heading = 0;
   const resultsFor = places => places.map(place => ({place, points: place.coordinates.map(project)}));
   if (!terrainLayer) {
     try {
@@ -210,6 +210,44 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     element('atlas').removeAttribute('data-navigating');
   }
 
+  function headingBetween(start, end) {
+    return Math.atan2(end[0] - start[0], start[1] - end[1]);
+  }
+
+  function followVehicle() {
+    const point = project([position.longitude, position.latitude]);
+    const world = size * 2 ** zoom;
+    const offset = Math.min(view.clientWidth, view.clientHeight) * .19 / world;
+    center = [point[0] + Math.sin(heading) * offset, point[1] - Math.cos(heading) * offset];
+  }
+
+  function drawVehicle(x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(heading);
+    ctx.shadowColor = '#15327877';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.roundRect(-11, -17, 22, 34, 7);
+    ctx.fillStyle = '#1757e6';
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#fff';
+    ctx.stroke();
+    ctx.fillStyle = '#b5dcff';
+    ctx.fillRect(-7, -9, 14, 6);
+    ctx.fillRect(-6, 7, 12, 4);
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.moveTo(0, -28);
+    ctx.lineTo(6, -20);
+    ctx.lineTo(-6, -20);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
   function startNavigation() {
     if (!routePoints.length || watchId != null || !navigator.geolocation) return;
     following = true;
@@ -219,18 +257,26 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     element('atlas').setAttribute('data-navigating', '');
     element('map-navigation-overview').textContent = 'عرض المسار كاملًا';
     message.textContent = 'متابعة المسار إلى ' + selected.name;
-    center = project([position.longitude, position.latitude]);
-    zoom = limitZoom(16);
-    draw(false);
+    const start = routePoints[0];
+    const next = routePoints.find(point => Math.hypot(point[0] - start[0], point[1] - start[1]) > 1e-7);
+    heading = Number.isFinite(position.heading) ? position.heading * Math.PI / 180
+      : next ? headingBetween(start, next) : 0;
+    zoom = limitZoom(18);
     watchId = navigator.geolocation.watchPosition(({coords}) => {
       if (watchId == null) return;
+      const old = project([position.longitude, position.latitude]);
+      const point = project([coords.longitude, coords.latitude]);
+      if (Number.isFinite(coords.heading)) heading = coords.heading * Math.PI / 180;
+      else if (Math.hypot(point[0] - old[0], point[1] - old[1]) > 2e-7) heading = headingBetween(old, point);
       position = coords;
-      if (following) center = project([coords.longitude, coords.latitude]);
+      if (following) followVehicle();
       message.textContent = 'متابعة المسار إلى ' + selected.name;
       draw(false);
     }, () => {
       if (watchId != null) message.textContent = 'تعذر تحديث موقعك حاليًا. المسار ما زال ظاهرًا.';
     }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 2000});
+    followVehicle();
+    draw(false);
   }
 
   function showRouteOverview() {
@@ -395,7 +441,8 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     ctx.scale(scale,scale);
     drawTiles(width,height,left,top,count);
     hits = [];
-    for (const {place,points} of savedMarkers ?? results) {
+    const visibleResults = watchId == null ? savedMarkers ?? results : results.filter(item => item.place === selected);
+    for (const {place,points} of visibleResults) {
       const pixels = points.map(([x,y]) => [x*world-left,y*world-top]);
       if (!onScreen(pixels, width, height)) continue;
       if (pixels.length === 1) {
@@ -442,13 +489,16 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
       ctx.arc(pixelX, pixelY, Math.max(8, radius), 0, Math.PI * 2);
       ctx.fillStyle = '#1674d42e';
       ctx.fill();
-      ctx.beginPath();
-      ctx.arc(pixelX, pixelY, 7, 0, Math.PI * 2);
-      ctx.fillStyle = '#176ac2';
-      ctx.fill();
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      if (watchId != null) drawVehicle(pixelX, pixelY);
+      else {
+        ctx.beginPath();
+        ctx.arc(pixelX, pixelY, 7, 0, Math.PI * 2);
+        ctx.fillStyle = '#176ac2';
+        ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
     }
     if (refreshList) { updateList(); saveView(); }
   }
@@ -465,6 +515,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
 
   function changeZoom(delta) {
     zoom = limitZoom(zoom + delta);
+    if (watchId != null && following) followVehicle();
     draw();
   }
 
@@ -573,13 +624,15 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   element('map-place-directions')?.addEventListener('click', showRoute);
   element('map-route-choice')?.addEventListener('change', event => selectRoute(Number(event.target.value)));
   element('map-route-start')?.addEventListener('click', startNavigation);
+  element('map-navigation-zoom-in')?.addEventListener('click', () => changeZoom(1));
+  element('map-navigation-zoom-out')?.addEventListener('click', () => changeZoom(-1));
   element('map-navigation-stop')?.addEventListener('click', () => { stopNavigation(); draw(); });
   element('map-navigation-overview')?.addEventListener('click', event => {
     following = !following;
     event.currentTarget.textContent = following ? 'عرض المسار كاملًا' : 'متابعة موقعي';
     if (following) {
-      center = project([position.longitude, position.latitude]);
-      zoom = limitZoom(16);
+      zoom = limitZoom(18);
+      followVehicle();
       draw(false);
     } else showRouteOverview();
   });
