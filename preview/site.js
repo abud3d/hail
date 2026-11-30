@@ -45,20 +45,20 @@ function toggleSaved(place) {
 function renderSaved() {
   const list = $('map-saved-places');
   list.replaceChildren();
+  const markers = [];
   for (const id of savedPlaces) {
     const place = placesById.get(id);
     if (!place) continue;
     const row = document.createElement('li');
-    const link = document.createElement('a');
-    link.href = '#place/' + id;
-    link.textContent = place.name;
-    row.append(link, ' ', button('إزالة', () => {
+    markers.push(place);
+    row.append(button(place.name, () => atlasMap.focusPlace(place)), ' ', button('إزالة', () => {
       toggleSaved(place);
       atlasMap.refreshSaved();
       renderSaved();
     }));
     list.append(row);
   }
+  atlasMap.setSavedView(markers);
   $('map-saved-status').textContent = list.children.length ? 'محفوظة في هذا المتصفح.'
     : savedPlaces.size ? 'الأماكن المحفوظة غير متاحة في البيانات المحمّلة حاليًا.'
       : 'اضغط النجمة بجوار مكان لحفظه هنا.';
@@ -82,6 +82,8 @@ function showMapTab(tab) {
     else button.removeAttribute('aria-current');
   }
   if (tab === 'saved') renderSaved();
+  else atlasMap.setSavedView(null);
+  $('atlas').dataset.mapTab = tab;
   if (tab === 'contribute') renderNotes();
   atlasMap.setVisible(route === 'atlas');
 }

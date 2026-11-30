@@ -195,3 +195,14 @@ body[data-page="atlas"] > :is(header, footer, .mobile-nav) { display: none; }
 @media (max-width: 48rem) {
   .atlas-list:has(#map-selected-card:not([hidden])) { max-height: 46dvh; }
 }
+
+#atlas[data-map-tab="saved"] #atlas-view .atlas-controls :is(#locate-atlas, #map-directions) { display: none; }
+#map-route-start { background: var(--hero); color: var(--hero-text); font-weight: 700; margin: .35rem; }
+#map-navigation {
+  position: absolute; z-index: 3; inset-block-start: var(--map-top); inset-inline: var(--map-gap);
+  width: fit-content; max-width: calc(100% - 2 * var(--map-gap)); padding: .65rem;
+  border-radius: .8rem; background: var(--panel); border: 1px solid var(--line);
+}
+#map-navigation-status { margin: 0 0 .35rem; }
+#atlas[data-navigating] :is(#map-search-panel, .map-nav, .atlas-controls) { display: none; }
+#atlas[data-navigating] #atlas-credit { bottom: env(safe-area-inset-bottom); }

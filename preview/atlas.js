@@ -23,7 +23,9 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   const listPage = 30;
   let position, selected, inView = [], shown = 0;
   let center = project([41.69, 27.52]);
-  let routePoints = [], routeRequest = 0, savedView = '';
+  let routePoints = [], routes = [], routeRequest = 0, savedView = '';
+  let savedMarkers = null, searchView, watchId, following = false;
+  const resultsFor = places => places.map(place => ({place, points: place.coordinates.map(project)}));
   if (!terrainLayer) {
     try {
       const last = JSON.parse(localStorage.getItem('hail-map-view'));
@@ -36,7 +38,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   }
 
   function saveView() {
-    if (terrainLayer || !visible) return;
+    if (terrainLayer || !visible || savedMarkers || watchId != null) return;
     const view = JSON.stringify({center, zoom});
     if (view === savedView) return;
     savedView = view;
@@ -163,7 +165,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   }
 
   function updateList() {
-    if (!list) return;
+    if (!list || savedMarkers || watchId != null) return;
     const longitude = center[0] * 360 - 180;
     const latitude = Math.atan(Math.sinh(Math.PI * (1 - 2 * center[1]))) * 180 / Math.PI;
     const [selectedLon, selectedLat] = selected?.coordinates[0] || [];
@@ -199,9 +201,62 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     return meters < 1000 ? `${format.format(Math.round(meters))} م` : `${format.format(meters / 1000)} كم`;
   }
 
+  function stopNavigation() {
+    if (watchId == null) return;
+    navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+    following = false;
+    element('map-navigation').hidden = true;
+    element('atlas').removeAttribute('data-navigating');
+  }
+
+  function startNavigation() {
+    if (!routePoints.length || watchId != null || !navigator.geolocation) return;
+    following = true;
+    const panel = element('map-navigation');
+    const message = element('map-navigation-status');
+    panel.hidden = false;
+    element('atlas').setAttribute('data-navigating', '');
+    element('map-navigation-overview').textContent = 'عرض المسار كاملًا';
+    message.textContent = 'متابعة المسار إلى ' + selected.name;
+    center = project([position.longitude, position.latitude]);
+    zoom = limitZoom(16);
+    draw(false);
+    watchId = navigator.geolocation.watchPosition(({coords}) => {
+      if (watchId == null) return;
+      position = coords;
+      if (following) center = project([coords.longitude, coords.latitude]);
+      message.textContent = 'متابعة المسار إلى ' + selected.name;
+      draw(false);
+    }, () => {
+      if (watchId != null) message.textContent = 'تعذر تحديث موقعك حاليًا. المسار ما زال ظاهرًا.';
+    }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 2000});
+  }
+
+  function showRouteOverview() {
+    if (!routePoints.length) return;
+    fit([project([position.longitude, position.latitude]), ...routePoints, project(selected.coordinates[0])]);
+  }
+
+  function selectRoute(index) {
+    const route = routes[index];
+    if (!route) return;
+    routePoints = route.geometry.coordinates.map(project);
+    const message = element('map-route-status');
+    message.textContent = `إلى ${selected.name} · ${formatDistance(route.distance)} · نحو ${format.format(Math.ceil(route.duration / 60))} دقيقة بالسيارة.`;
+    if (route.snapped > 100) message.textContent += ` نهاية مسار الطريق تبعد ${formatDistance(route.snapped)} عن العلامة.`;
+    showRouteOverview();
+  }
+
   function resetRoute() {
+    stopNavigation();
     routeRequest++;
     routePoints = [];
+    routes = [];
+    const start = element('map-route-start');
+    if (start) start.hidden = true;
+    const options = element('map-route-options');
+    if (options) options.hidden = true;
     const panel = element('map-route-panel');
     if (panel) panel.hidden = true;
   }
@@ -240,19 +295,21 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
       const destinationPoint = [lon, lat];
       const waypoints = [start, destinationPoint].map(point => point.map(n => n.toFixed(6)).join(',')).join(';');
       const response = await fetch('https://routing.openstreetmap.de/routed-car/route/v1/driving/' +
-        waypoints + '?overview=full&geometries=geojson', {
+        waypoints + '?overview=full&geometries=geojson&alternatives=true', {
         credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(12000)
       });
       if (!response.ok) throw new Error('route');
       const data = await response.json();
       if (request !== routeRequest) return;
-      const route = data.routes?.[0];
-      if (data.code !== 'Ok' || !route?.geometry?.coordinates?.length) throw new Error('route');
-      routePoints = route.geometry.coordinates.map(project);
-      const snapped = data.waypoints?.[1]?.distance;
-      message.textContent = `إلى ${destination.name} · ${formatDistance(route.distance)} · نحو ${format.format(Math.ceil(route.duration / 60))} دقيقة بالسيارة.`;
-      if (snapped > 100) message.textContent += ` نهاية مسار الطريق تبعد ${formatDistance(snapped)} عن العلامة.`;
-      fit([project(start), ...routePoints, project(destinationPoint)]);
+      routes = (data.routes ?? []).filter(route => route.geometry?.coordinates?.length)
+        .map(route => ({...route, snapped: data.waypoints?.[1]?.distance}));
+      if (data.code !== 'Ok' || !routes.length) throw new Error('route');
+      const choice = element('map-route-choice');
+      choice.replaceChildren(...routes.map((route, index) => new Option(
+        `مسار ${format.format(index + 1)} · ${formatDistance(route.distance)} · ${format.format(Math.ceil(route.duration / 60))} د`, String(index))));
+      element('map-route-options').hidden = routes.length < 2;
+      element('map-route-start').hidden = false;
+      selectRoute(0);
     } catch (error) {
       if (request !== routeRequest) return;
       message.textContent = error.message === 'location' ? 'تعذر تحديد موقع الانطلاق. يمكنك فتح الوجهة في Google Maps.'
@@ -268,7 +325,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     center = project(place.coordinates[0]);
     zoom = 15;
     draw();
-    onSelect?.(selected);
+    if (!savedMarkers) onSelect?.(selected);
   }
 
   function terrain(place) {
@@ -338,7 +395,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     ctx.scale(scale,scale);
     drawTiles(width,height,left,top,count);
     hits = [];
-    for (const {place,points} of results) {
+    for (const {place,points} of savedMarkers ?? results) {
       const pixels = points.map(([x,y]) => [x*world-left,y*world-top]);
       if (!onScreen(pixels, width, height)) continue;
       if (pixels.length === 1) {
@@ -376,7 +433,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
       ctx.lineJoin = 'miter';
       ctx.lineCap = 'butt';
     }
-    if (position) {
+    if (position && !savedMarkers) {
       const [x, y] = project([position.longitude, position.latitude]);
       const pixelX = x * world - left, pixelY = y * world - top;
       const radius = Math.min(Math.hypot(width, height) * 2,
@@ -474,7 +531,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
         if (d < best) { nearest = place; best = d; }
       }
     }
-    if (nearest && list) focusPlace(nearest);
+    if (nearest && list && watchId == null) focusPlace(nearest);
   }
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     canvas.addEventListener(type, finishPointer);
@@ -514,12 +571,42 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
 
   directions?.addEventListener('click', showRoute);
   element('map-place-directions')?.addEventListener('click', showRoute);
+  element('map-route-choice')?.addEventListener('change', event => selectRoute(Number(event.target.value)));
+  element('map-route-start')?.addEventListener('click', startNavigation);
+  element('map-navigation-stop')?.addEventListener('click', () => { stopNavigation(); draw(); });
+  element('map-navigation-overview')?.addEventListener('click', event => {
+    following = !following;
+    event.currentTarget.textContent = following ? 'عرض المسار كاملًا' : 'متابعة موقعي';
+    if (following) {
+      center = project([position.longitude, position.latitude]);
+      zoom = limitZoom(16);
+      draw(false);
+    } else showRouteOverview();
+  });
   element('map-route-clear')?.addEventListener('click', () => { resetRoute(); draw(); });
   element('map-clear-place')?.addEventListener('click', clearSelection);
   more?.addEventListener('click', appendList);
   new ResizeObserver(() => draw()).observe(view);
   return {
     focusPlace,
+    setSavedView(places) {
+      if (places && !savedMarkers) {
+        searchView = {center, zoom};
+        clearSelection();
+        savedMarkers = resultsFor(places);
+        if (visible && savedMarkers.length) fit(savedMarkers.flatMap(item => item.points));
+        else draw();
+      } else if (places) {
+        savedMarkers = resultsFor(places);
+        if (selected && !places.includes(selected)) clearSelection();
+        draw();
+      } else if (savedMarkers) {
+        savedMarkers = null;
+        ({center, zoom} = searchView);
+        clearSelection();
+        draw();
+      }
+    },
     clearSelection,
     refreshSaved() {
       inView = [];
@@ -533,6 +620,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     },
     setVisible(value) {
       visible = value;
+      if (!value) stopNavigation();
       if (visible && needsFit) fit();
       else if (visible) draw();
     },
@@ -543,8 +631,8 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
         if (visible) updateList();
         return;
       }
-      results = places.map(place => ({place,points:place.coordinates.map(project)}));
-      if (selected && !places.includes(selected)) { resetRoute(); selected = null; updateDirections(); }
+      results = resultsFor(places);
+      if (!savedMarkers && selected && !places.includes(selected)) { resetRoute(); selected = null; updateDirections(); }
       updateNearest();
       draw();
     }
