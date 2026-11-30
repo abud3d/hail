@@ -14,14 +14,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 29c1d84dac114cab064fcf7ba0cbf3bf7d234986
+          ref: 1d765b7fd939afea7ac67dc972fc13af1c2f793d
           persist-credentials: false
       - name: Validate and stage preview
         run: |
           node --check preview/data.js
           node --check preview/site.js
+          node --check preview/atlas.js
           mkdir -p dist
-          cp preview/index.html preview/data.js preview/site.js preview/site.css dist/
+          cp preview/index.html preview/data.js preview/site.js preview/atlas.js preview/site.css dist/
           printf '%s\n' '{"format":"hail-preview-v1","places":[]}' > dist/places.json
       - uses: actions/upload-pages-artifact@v3
         with:
