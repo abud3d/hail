@@ -5,6 +5,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   const view = element('atlas-view');
   const canvas = element('atlas-points');
   const tiles = element('atlas-tiles');
+  const surface = view.querySelector('.map-driving-surface');
   const ctx = canvas.getContext('2d');
   const size = 256;
   const images = new Map();
@@ -212,6 +213,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     watchId = null;
     following = false;
     rotation = 0;
+    surface?.classList.remove('driver-perspective');
     element('map-navigation').hidden = true;
     element('atlas').removeAttribute('data-navigating');
   }
@@ -227,6 +229,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
 
   function frameVehicle(point, bearing) {
     rotation = -bearing;
+    if (!pointers.size) surface?.classList.add('driver-perspective');
     const world = size * 2 ** zoom;
     const offset = Math.min(view.clientWidth, view.clientHeight) * .18 / world;
     center = [point[0] + Math.sin(bearing) * offset, point[1] - Math.cos(bearing) * offset];
@@ -305,6 +308,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   function showRouteOverview() {
     if (!routePoints.length) return;
     rotation = 0;
+    surface?.classList.remove('driver-perspective');
     fit([project([position.longitude, position.latitude]), ...routePoints, project(selected.coordinates[0])]);
   }
 
@@ -488,7 +492,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
             if (!badge) {
               badge = document.createElement('span');
               badge.setAttribute('aria-hidden', 'true');
-              view.append(badge);
+              (surface || view).append(badge);
               presenceMarkers.set(place.memberId, badge);
             }
             badge.className = place.online ? 'trip-presence trip-presence-live' : 'trip-presence trip-presence-offline';
@@ -594,6 +598,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   }
 
   canvas.addEventListener('pointerdown', event => {
+    surface?.classList.remove('driver-perspective');
     if (event.button !== 0 || pointers.size >= 2) return;
     const point = {x: event.clientX, y: event.clientY};
     pointers.set(event.pointerId, point);
@@ -642,16 +647,16 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
         if (d < best) { nearest = place; best = d; }
       }
     }
-    if (nearest && list && watchId == null) focusPlace(nearest);
-    else if (onMapPoint) {
+    if (onMapPoint) {
       const world = size * 2 ** zoom;
       const [dx, dy] = rotateVector(event.clientX - left - view.clientWidth / 2,
         event.clientY - top - view.clientHeight / 2, -rotation);
       const x = center[0] + dx / world;
       const y = center[1] + dy / world;
-      onMapPoint([Math.max(-180, Math.min(180, x * 360 - 180)),
-        Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI]);
+      if (onMapPoint([Math.max(-180, Math.min(180, x * 360 - 180)),
+        Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI])) return;
     }
+    if (nearest && list && watchId == null) focusPlace(nearest);
   }
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     canvas.addEventListener(type, finishPointer);
@@ -693,6 +698,14 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   element('map-place-directions')?.addEventListener('click', showRoute);
   element('map-route-choice')?.addEventListener('change', event => selectRoute(Number(event.target.value)));
   element('map-route-start')?.addEventListener('click', startNavigation);
+  element('map-navigation-center')?.addEventListener('click', () => {
+    if (watchId == null || !position) return;
+    following = true;
+    element('map-navigation-overview').textContent = 'عرض المسار كاملًا';
+    zoom = limitZoom(18);
+    followVehicle();
+    draw(false);
+  });
   element('map-navigation-zoom-in')?.addEventListener('click', () => changeZoom(1));
   element('map-navigation-zoom-out')?.addEventListener('click', () => changeZoom(-1));
   element('map-navigation-stop')?.addEventListener('click', () => { stopNavigation(); draw(); });
@@ -713,7 +726,11 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     focusPlace,
     plot(places, frame = false) {
       results = resultsFor(places);
-      if (frame && results.length) { rotation = 0; fit(); }
+      if (frame && results.length) {
+        rotation = 0;
+        surface?.classList.remove('driver-perspective');
+        fit();
+      }
       else draw();
     },
     follow(point, bearing, initial = false) {
@@ -723,6 +740,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     },
     centerAt(point) {
       rotation = 0;
+      surface?.classList.remove('driver-perspective');
       center = project(point);
       zoom = 15;
       draw();

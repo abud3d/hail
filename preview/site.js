@@ -16,8 +16,17 @@ const mapCategories = {
   trails: /^(?:ال)?(?:مسار|مسارات)$/u
 };
 const savedPlaces = new Set(readLocalList('hail-saved').filter(item => typeof item === 'string'));
-const notes = readLocalList('hail-map-notes').filter(item => typeof item === 'string');
-const atlasMap = createAtlas({isSaved: id => savedPlaces.has(id), toggleSaved, nearbyPlaces: () => places, onSelect: renderSelectedCard});
+const notes = readLocalList('hail-map-notes').filter(item => typeof item === 'string' ||
+  item && typeof item.text === 'string' && Array.isArray(item.point) && item.point.length === 2 &&
+  item.point.every(Number.isFinite) && Number.isFinite(item.time));
+let notePoint, pickingNote = false;
+const atlasMap = createAtlas({isSaved: id => savedPlaces.has(id), toggleSaved, nearbyPlaces: () => places, onSelect: renderSelectedCard, onMapPoint(point) {
+  if (!pickingNote) return false;
+  pickingNote = false;
+  setNotePoint(point);
+  showMapTab('contribute');
+  return true;
+}});
 const terrainMap = createAtlas({prefix: 'terrain-', terrainLayer: true});
 
 function readLocalList(key) {
@@ -64,16 +73,46 @@ function renderSaved() {
       : 'اضغط النجمة بجوار مكان لحفظه هنا.';
 }
 
+function pointLabel([lon, lat]) {
+  return lat.toFixed(5) + ', ' + lon.toFixed(5);
+}
+
+function setNotePoint(point) {
+  notePoint = point;
+  $('map-note-place').textContent = 'الموقع المحدد: ' + pointLabel(point);
+  $('map-note-status').textContent = '';
+}
+
 function renderNotes() {
   $('map-notes').replaceChildren(...notes.map(note => {
     const item = document.createElement('li');
-    item.textContent = note;
+    if (typeof note === 'string') {
+      item.textContent = note;
+      return item;
+    }
+    const meta = document.createElement('div');
+    meta.className = 'map-note-meta';
+    const pin = button(pointLabel(note.point), () => {
+      showMapTab('search');
+      setMapSheet(false);
+      atlasMap.centerAt(note.point);
+    });
+    pin.setAttribute('aria-label', 'اعرض موقع المساهمة ' + pointLabel(note.point));
+    const time = document.createElement('time');
+    time.dateTime = new Date(note.time).toISOString();
+    time.textContent = new Intl.DateTimeFormat('ar-SA', {dateStyle:'medium', timeStyle:'short'}).format(note.time);
+    meta.append(pin, time);
+    const text = document.createElement('p');
+    text.textContent = note.text;
+    item.append(meta, text);
     return item;
   }));
 }
 
 function showMapTab(tab) {
+  if (tab !== 'search') pickingNote = false;
   mapTab = tab;
+  $('map-note-pick-banner').hidden = !pickingNote;
   for (const item of ['search', 'saved', 'contribute', 'more']) {
     $(`map-${item}-panel`).hidden = item !== tab;
   }
@@ -535,12 +574,30 @@ function setMapCategory(value) {
 
 function setMapSheet(expanded) {
   $('map-sheet-content').hidden = !expanded;
+  $('atlas').toggleAttribute('data-sheet-expanded', expanded);
   const toggle = $('map-sheet-toggle');
   toggle.setAttribute('aria-expanded', String(expanded));
   toggle.textContent = expanded ? 'طي القائمة' : 'عرض القائمة';
 }
 
 $('map-sheet-toggle').addEventListener('click', () => setMapSheet($('map-sheet-content').hidden));
+const sheet = $('map-sheet-content');
+for (const area of [$('map-sheet-grip'), sheet]) {
+  let gesture;
+  area.addEventListener('touchstart', event => {
+    const touch = event.touches[0];
+    gesture = event.touches.length === 1 && sheet.scrollTop <= 0 ? [touch.clientX, touch.clientY] : null;
+  }, {passive: true});
+  area.addEventListener('touchend', event => {
+    const touch = event.changedTouches[0];
+    if (!gesture || !touch) return;
+    const dx = touch.clientX - gesture[0], dy = touch.clientY - gesture[1];
+    gesture = null;
+    if (dy > 55 && dy > Math.abs(dx) * 1.2) setMapSheet(false);
+  }, {passive: true});
+  area.addEventListener('touchcancel', () => { gesture = null; });
+}
+$('atlas').toggleAttribute('data-sheet-expanded', !sheet.hidden);
 $('map-search').addEventListener('input', () => {
   setMapSheet(true);
   atlasMap.clearSelection();
@@ -564,17 +621,44 @@ for (const chip of document.querySelectorAll('[data-map-category]')) {
 for (const item of document.querySelectorAll('[data-map-tab]')) {
   item.addEventListener('click', () => showMapTab(item.dataset.mapTab));
 }
+$('map-note-pick').addEventListener('click', () => {
+  showMapTab('search');
+  setMapSheet(false);
+  pickingNote = true;
+  $('map-note-pick-banner').hidden = false;
+  $('atlas-points').focus({preventScroll: true});
+});
+$('map-note-pick-cancel').addEventListener('click', () => showMapTab('contribute'));
+$('map-note-gps').addEventListener('click', () => {
+  if (!navigator.geolocation || !isSecureContext) {
+    $('map-note-status').textContent = 'تحديد الموقع يحتاج HTTPS. يمكنك اختيار المكان من الخريطة.';
+    return;
+  }
+  $('map-note-gps').disabled = true;
+  navigator.geolocation.getCurrentPosition(({coords}) => {
+    $('map-note-gps').disabled = false;
+    setNotePoint([coords.longitude, coords.latitude]);
+  }, () => {
+    $('map-note-gps').disabled = false;
+    $('map-note-status').textContent = 'تعذر تحديد موقعك. حدد المكان على الخريطة.';
+  }, {enableHighAccuracy: true, timeout: 12000});
+});
 $('map-note-form').addEventListener('submit', event => {
   event.preventDefault();
-  const note = $('map-note').value.trim();
-  if (!note) return;
-  if (!writeLocalList('hail-map-notes', [note, ...notes])) {
+  const text = $('map-note').value.trim();
+  if (!text) return;
+  if (!notePoint) {
+    $('map-note-status').textContent = 'حدد موقع المساهمة أولًا.';
+    return;
+  }
+  const item = {text, point: notePoint, time: Date.now()};
+  if (!writeLocalList('hail-map-notes', [item, ...notes])) {
     $('map-note-status').textContent = 'تعذر حفظ الملاحظة في هذا المتصفح.';
     return;
   }
-  notes.unshift(note);
+  notes.unshift(item);
   $('map-note').value = '';
-  $('map-note-status').textContent = 'حُفظت الملاحظة على هذا الجهاز.';
+  $('map-note-status').textContent = 'حُفظت المساهمة على هذا الجهاز.';
   renderNotes();
 });
 

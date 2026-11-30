@@ -6,10 +6,10 @@
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
   <title>الرحلة الجماعية · دليل حائل</title>
-  <link rel="stylesheet" href="./site.css?v=trip-local-start">
+  <link rel="stylesheet" href="./site.css?v=driver-sheet">
   <script defer src="./data.js"></script>
-  <script defer src="./atlas.js?v=trip-local-start"></script>
-  <script defer src="./trip.js?v=trip-local-start"></script>
+  <script defer src="./atlas.js?v=driver-sheet"></script>
+  <script defer src="./trip.js?v=driver-sheet"></script>
 </head>
 <body>
 <header><div class="wrap top"><a class="brand" href="./index.html#atlas">خريطة حائل</a></div></header>
@@ -79,14 +79,16 @@
     <button id="trip-connect-retry" type="button" hidden>إعادة الاتصال</button>
   </div>
   <div id="trip-atlas-view" class="map-view">
+    <div class="map-driving-surface">
     <div id="trip-atlas-tiles" class="map-tiles" aria-hidden="true"></div>
     <canvas id="trip-atlas-points" class="interactive-map" tabindex="0" aria-label="خريطة الرحلة والمحطات والمشاركين"></canvas>
+    </div>
     <div class="atlas-controls">
       <label class="map-layer"><span class="sr-only">طبقة الخريطة</span>
         <select id="trip-map-layer"><option value="auto">تلقائي</option><option value="satellite">قمر صناعي</option><option value="terrain">تضاريس</option></select>
       </label>
-      <button id="trip-map-locate" type="button" aria-label="تحديد موقعي الحالي" title="تحديد موقعي الحالي">◎</button>
-      <button id="trip-map-center" type="button" aria-label="توسيط الخريطة على السهم" title="توسيط الخريطة على السهم" hidden>⌖</button>
+      <button id="trip-map-locate" type="button" aria-label="تحديد موقعي الحالي" title="تحديد موقعي الحالي"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg></button>
+      <button id="trip-map-center" type="button" aria-label="توسيط الخريطة على السهم" title="توسيط الخريطة على السهم" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 11 16-7-7 16-2-7-7-2Z"/></svg></button>
       <button id="trip-zoom-in" type="button" aria-label="تكبير">+</button>
       <button id="trip-zoom-out" type="button" aria-label="تصغير">−</button>
     </div>

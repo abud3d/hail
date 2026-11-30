@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, follow">
 <title>معاينة دليل حائل</title>
-<link rel="stylesheet" href="./site.css?v=trip-local-start">
+<link rel="stylesheet" href="./site.css?v=driver-sheet">
 <script defer src="./data.js"></script>
-<script defer src="./atlas.js?v=trip-presence-status"></script>
-<script defer src="./site.js?v=tourism"></script>
+<script defer src="./atlas.js?v=driver-sheet"></script>
+<script defer src="./site.js?v=driver-sheet"></script>
 </head>
 <body>
 <header><div class="wrap top"><a class="brand" href="#home">دليل حائل</a><nav class="desktop-nav" aria-label="الأقسام"><a href="#atlas">الخريطة</a><a href="#listing">الأماكن</a><a href="#trails">المسارات</a></nav><button id="theme" type="button">تبديل المظهر</button></div></header>
@@ -25,22 +25,25 @@
 <section id="atlas" aria-labelledby="atlas-title" hidden>
   <h1 id="atlas-title" class="sr-only">خريطة حائل</h1>
   <div id="atlas-view">
+    <div class="map-driving-surface">
     <div id="atlas-tiles" aria-hidden="true"></div>
     <canvas id="atlas-points" tabindex="0" aria-label="خريطة حائل. استخدم مفاتيح الاتجاه للتحريك والجمع والطرح للتكبير."></canvas>
+    </div>
     <div class="atlas-controls">
       <label class="map-layer"><span class="sr-only">طبقة الخريطة</span><select id="map-layer"><option value="auto">تلقائي</option><option value="satellite">قمر صناعي</option><option value="terrain">تضاريس</option></select></label>
-      <button id="locate-atlas" type="button" aria-label="تحديد موقعي" title="تحديد موقعي">◎</button>
-      <button id="map-directions" type="button" aria-label="الاتجاهات داخل الخريطة" title="حدد مكانًا لعرض الاتجاهات" disabled>↱</button>
+      <button id="locate-atlas" type="button" aria-label="تحديد موقعي" title="تحديد موقعي"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg></button>
+      <button id="map-directions" type="button" aria-label="الاتجاهات داخل الخريطة" title="حدد مكانًا لعرض الاتجاهات" disabled><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 11 16-7-7 16-2-7-7-2Z"/></svg></button>
       <button id="zoom-in" type="button" aria-label="تكبير">+</button>
       <button id="zoom-out" type="button" aria-label="تصغير">−</button>
     </div>
     <a id="atlas-credit" class="atlas-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
   </div>
+  <div id="map-note-pick-banner" hidden>اضغط على الخريطة لاختيار موقع المساهمة. <button id="map-note-pick-cancel" type="button">إلغاء</button></div>
   <div id="map-search-panel" aria-labelledby="atlas-title">
     <div class="map-search-tools">
       <a class="map-trip-link" href="./trip.html">رحلة جماعية</a>
       <label class="map-search"><span class="sr-only">البحث في خريطة حائل</span><input id="map-search" type="search" autocomplete="off" placeholder="بحث موقع او تصنيف .. ابودعد"></label>
-      <div class="map-categories" aria-label="الأقسام السريعة">
+      <div class="map-categories" aria-label="التصنيفات تحت البحث">
         <button type="button" data-map-category="" aria-pressed="true">الكل</button>
         <button type="button" data-map-category="dunes" aria-pressed="false">نفود</button>
         <button type="button" data-map-category="valleys" aria-pressed="false">شعيب</button>
@@ -49,15 +52,16 @@
       </div>
     </div>
     <section class="atlas-list" aria-labelledby="atlas-list-title">
+      <div id="map-sheet-grip" class="map-sheet-grip" aria-hidden="true"></div>
       <div class="map-list-head">
         <h2 id="atlas-list-title">الأماكن القريبة</h2>
         <button id="map-sheet-toggle" type="button" aria-expanded="true" aria-controls="map-sheet-content">طي القائمة</button>
       </div>
       <div id="map-sheet-content">
         <div class="map-place-actions">
-          <button id="map-clear-place" type="button" hidden>إلغاء التحديد</button>
+          <button id="map-clear-place" type="button" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"/></svg>إلغاء التحديد</button>
           <button id="map-viewport" type="button" aria-pressed="false">ضمن الخريطة</button>
-          <button id="map-place-directions" type="button" hidden>الاتجاه إلى الموقع</button>
+          <button id="map-place-directions" type="button" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 11 16-7-7 16-2-7-7-2Z"/></svg>الاتجاه إلى الموقع</button>
         </div>
         <p id="atlas-data-status" class="muted" role="status"></p>
         <div id="map-route-panel" hidden>
@@ -86,7 +90,11 @@
   <section id="map-saved-panel" class="map-secondary" hidden><h1>المحفوظات</h1><p id="map-saved-status"></p><ul id="map-saved-places"></ul></section>
   <section id="map-contribute-panel" class="map-secondary" hidden>
     <h1>المساهمات</h1>
-    <p>احفظ ملاحظاتك على هذا الجهاز.</p>
+    <div id="map-note-location" class="tools">
+      <button id="map-note-pick" type="button"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>حدد مكان المساهمة</button>
+      <button id="map-note-gps" type="button"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>موقعي</button>
+    </div>
+    <p id="map-note-place" role="status"></p>
     <form id="map-note-form"><label>ملاحظتك<textarea id="map-note" required maxlength="500" rows="3"></textarea></label><button type="submit">حفظ الملاحظة</button></form>
     <p id="map-note-status" role="status"></p><ul id="map-notes"></ul>
   </section>
@@ -95,16 +103,17 @@
   </section>
   <section id="map-navigation" aria-label="متابعة المسار" hidden>
     <p id="map-navigation-status" role="status"></p>
+    <button id="map-navigation-center" type="button" aria-label="إعادة التوسيط على السهم" title="إعادة التوسيط على السهم"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg></button>
     <button id="map-navigation-overview" type="button">عرض المسار كاملًا</button>
     <button id="map-navigation-zoom-in" type="button" aria-label="تكبير الملاحة">+</button>
     <button id="map-navigation-zoom-out" type="button" aria-label="تصغير الملاحة">−</button>
     <button id="map-navigation-stop" type="button">إنهاء</button>
   </section>
   <nav class="map-nav" aria-label="تنقل الخريطة">
-    <button type="button" data-map-tab="search" aria-current="page"><span aria-hidden="true">⌕</span>البحث</button>
-    <button type="button" data-map-tab="saved"><span aria-hidden="true">☆</span>المحفوظات</button>
-    <button type="button" data-map-tab="contribute"><span aria-hidden="true">＋</span>المساهمات</button>
-    <button type="button" data-map-tab="more"><span aria-hidden="true">⋯</span>المزيد</button>
+    <button type="button" data-map-tab="search" aria-current="page"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg>البحث</button>
+    <button type="button" data-map-tab="saved"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v16l-6-4-6 4Z"/></svg>المحفوظات</button>
+    <button type="button" data-map-tab="contribute"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14v11H9l-4 4Z"/><path d="M9 9h6m-6 3h4"/></svg>المساهمات</button>
+    <button type="button" data-map-tab="more"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h1m6 0h1m6 0h1"/></svg>المزيد</button>
   </nav>
 </section>
 <section id="catalog" aria-labelledby="listing" hidden>
