@@ -83,7 +83,7 @@ function showMapTab(tab) {
   }
   if (tab === 'saved') renderSaved();
   if (tab === 'contribute') renderNotes();
-  atlasMap.setVisible(route === 'atlas' && tab === 'search');
+  atlasMap.setVisible(route === 'atlas');
 }
 
 function mapWords(value) {
@@ -437,13 +437,29 @@ function setMapCategory(value) {
   }
 }
 
-$('map-search').addEventListener('input', () => renderMapSearch());
+function setMapSheet(expanded) {
+  $('map-sheet-content').hidden = !expanded;
+  const toggle = $('map-sheet-toggle');
+  toggle.setAttribute('aria-expanded', String(expanded));
+  toggle.textContent = expanded ? 'طي القائمة' : 'عرض القائمة';
+}
+
+$('map-sheet-toggle').addEventListener('click', () => setMapSheet($('map-sheet-content').hidden));
+$('map-search').addEventListener('input', () => {
+  setMapSheet(true);
+  renderMapSearch();
+});
+$('locate-atlas').addEventListener('click', () => {
+  showMapTab('search');
+  setMapSheet(true);
+});
 for (const chip of document.querySelectorAll('[data-map-category]')) {
   chip.addEventListener('click', () => {
     const key = chip.dataset.mapCategory === mapCategory ? '' : chip.dataset.mapCategory;
     const [word] = mapWords($('map-search').value);
     if (Object.values(mapCategories).some(pattern => pattern.test(word || ''))) $('map-search').value = '';
     setMapCategory(key);
+    setMapSheet(true);
     renderMapSearch();
   });
 }

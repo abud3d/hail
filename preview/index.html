@@ -23,38 +23,44 @@
   </div>
 </section>
 <section id="atlas" aria-labelledby="atlas-title" hidden>
-  <div id="map-search-panel" aria-labelledby="atlas-title">
-    <h1 id="atlas-title" class="sr-only">خريطة حائل</h1>
-    <label class="map-search"><span class="sr-only">البحث في خريطة حائل</span><input id="map-search" type="search" autocomplete="off" placeholder="ابحث عن موقع أو قسم"></label>
-    <div class="map-categories" aria-label="الأقسام السريعة">
-      <button type="button" data-map-category="" aria-pressed="true">الكل</button>
-      <button type="button" data-map-category="dunes" aria-pressed="false">نفود</button>
-      <button type="button" data-map-category="valleys" aria-pressed="false">شعيب</button>
-      <button type="button" data-map-category="mountains" aria-pressed="false">جبال</button>
-      <button type="button" data-map-category="trails" aria-pressed="false">مسارات</button>
+  <h1 id="atlas-title" class="sr-only">خريطة حائل</h1>
+  <div id="atlas-view">
+    <div id="atlas-tiles" aria-hidden="true"></div>
+    <canvas id="atlas-points" tabindex="0" aria-label="خريطة حائل. استخدم مفاتيح الاتجاه للتحريك والجمع والطرح للتكبير."></canvas>
+    <div class="atlas-controls">
+      <label class="map-layer"><span class="sr-only">طبقة الخريطة</span><select id="map-layer"><option value="auto">تلقائي</option><option value="satellite">قمر صناعي</option><option value="terrain">تضاريس</option></select></label>
+      <button id="locate-atlas" type="button" aria-label="تحديد موقعي" title="تحديد موقعي">◎</button>
+      <a id="map-directions" aria-disabled="true" target="_blank" rel="noopener noreferrer" aria-label="الاتجاهات" title="حدد مكانًا لعرض الاتجاهات">↱</a>
+      <button id="zoom-in" type="button" aria-label="تكبير">+</button>
+      <button id="zoom-out" type="button" aria-label="تصغير">−</button>
     </div>
-    <div class="atlas-layout">
-      <div id="atlas-view">
-        <div id="atlas-tiles" aria-hidden="true"></div>
-        <canvas id="atlas-points" tabindex="0" aria-label="خريطة حائل. استخدم مفاتيح الاتجاه للتحريك والجمع والطرح للتكبير."></canvas>
-        <div class="atlas-controls">
-          <label class="map-layer"><span class="sr-only">طبقة الخريطة</span><select id="map-layer"><option value="auto">تلقائي</option><option value="satellite">قمر صناعي</option><option value="terrain">تضاريس</option></select></label>
-          <button id="locate-atlas" type="button" aria-label="تحديد موقعي" title="تحديد موقعي">◎</button>
-          <a id="map-directions" aria-disabled="true" target="_blank" rel="noopener noreferrer" aria-label="الاتجاهات" title="حدد مكانًا لعرض الاتجاهات">↱</a>
-          <button id="zoom-in" type="button" aria-label="تكبير">+</button>
-          <button id="zoom-out" type="button" aria-label="تصغير">−</button>
-        </div>
-        <a id="atlas-credit" class="atlas-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+    <a id="atlas-credit" class="atlas-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+  </div>
+  <div id="map-search-panel" aria-labelledby="atlas-title">
+    <div class="map-search-tools">
+      <label class="map-search"><span class="sr-only">البحث في خريطة حائل</span><input id="map-search" type="search" autocomplete="off" placeholder="ابحث عن موقع أو قسم"></label>
+      <div class="map-categories" aria-label="الأقسام السريعة">
+        <button type="button" data-map-category="" aria-pressed="true">الكل</button>
+        <button type="button" data-map-category="dunes" aria-pressed="false">نفود</button>
+        <button type="button" data-map-category="valleys" aria-pressed="false">شعيب</button>
+        <button type="button" data-map-category="mountains" aria-pressed="false">جبال</button>
+        <button type="button" data-map-category="trails" aria-pressed="false">مسارات</button>
       </div>
-      <section class="atlas-list" aria-labelledby="atlas-list-title">
-        <div class="map-list-head"><h2 id="atlas-list-title">الأماكن القريبة</h2><button id="map-viewport" type="button" aria-pressed="false">ضمن الخريطة</button></div>
+    </div>
+    <section class="atlas-list" aria-labelledby="atlas-list-title">
+      <div class="map-list-head">
+        <h2 id="atlas-list-title">الأماكن القريبة</h2>
+        <button id="map-sheet-toggle" type="button" aria-expanded="true" aria-controls="map-sheet-content">طي القائمة</button>
+      </div>
+      <div id="map-sheet-content">
+        <button id="map-viewport" type="button" aria-pressed="false">ضمن الخريطة</button>
         <p id="atlas-data-status" class="muted" role="status"></p>
         <p id="atlas-location" role="status" hidden></p>
         <p id="atlas-count" class="muted" aria-live="polite"></p>
         <ul id="atlas-places"></ul>
         <button id="atlas-more" type="button" hidden>عرض المزيد</button>
-      </section>
-    </div>
+      </div>
+    </section>
   </div>
   <section id="map-saved-panel" class="map-secondary" hidden><h1>المحفوظات</h1><p id="map-saved-status"></p><ul id="map-saved-places"></ul></section>
   <section id="map-contribute-panel" class="map-secondary" hidden>
