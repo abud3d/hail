@@ -1,0 +1,42 @@
+name: HAIL preview
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hail-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 07ee9eb4f02b349eb5c7880356dd07140d56ccc8
+          persist-credentials: false
+      - name: Validate and stage preview
+        run: |
+          node --check preview/data.js
+          node --check preview/site.js
+          mkdir -p dist
+          cp preview/index.html preview/data.js preview/site.js preview/site.css dist/
+          printf '%s\n' '{"format":"hail-preview-v1","places":[]}' > dist/places.json
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy preview
+        id: deployment
+        uses: actions/deploy-pages@v4
