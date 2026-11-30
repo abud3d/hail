@@ -206,3 +206,12 @@ body[data-page="atlas"] > :is(header, footer, .mobile-nav) { display: none; }
 #map-navigation-status { margin: 0 0 .35rem; }
 #atlas[data-navigating] :is(#map-search-panel, .map-nav, .atlas-controls) { display: none; }
 #atlas[data-navigating] #atlas-credit { bottom: env(safe-area-inset-bottom); }
+
+.trip-page { padding-block: 1rem; }
+.trip-page h1 { margin: 0; }
+.trip-box { margin-block: .65rem; padding: .8rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--panel); }
+.trip-box label { margin-block: .45rem; }
+.trip-box h2 { margin-block-start: 0; }
+.trip-box li { overflow-wrap: anywhere; margin-block: .3rem; }
+.trip-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .65rem; }
+.trip-member-dot { display: inline-block; width: .7rem; height: .7rem; margin-inline-end: .4rem; border-radius: 50%; }

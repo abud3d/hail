@@ -1,0 +1,274 @@
+<?php
+declare(strict_types=1);
+
+final class HttpError extends RuntimeException {}
+
+function reply(array $data, int $status = 200): never {
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+function fail(int $status, string $message): never {
+    throw new HttpError($message, $status);
+}
+
+function query(PDO $db, string $sql, array $values = []): PDOStatement {
+    $statement = $db->prepare($sql);
+    $statement->execute($values);
+    return $statement;
+}
+
+function token(): string {
+    return bin2hex(random_bytes(32));
+}
+
+function isToken(mixed $value): bool {
+    return is_string($value) && preg_match('/\A[a-f0-9]{64}\z/D', $value) === 1;
+}
+
+function cleanText(mixed $value, int $max): string {
+    if (!is_string($value) || !preg_match('//u', $value)) fail(422, 'النص غير صالح.');
+    $value = trim($value);
+    if ($value === '' || preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f]/', $value) ||
+        preg_match_all('/./us', $value) > $max) fail(422, 'تحقق من طول النص.');
+    return $value;
+}
+
+function coordinates(mixed $point): array {
+    if (!is_array($point) || !array_is_list($point) || count($point) !== 2) fail(422, 'الإحداثيات غير صالحة.');
+    foreach ($point as $i => $number) {
+        if ((!is_int($number) && !is_float($number)) || !is_finite($number) || abs($number) > ($i ? 90 : 180)) {
+            fail(422, 'الإحداثيات غير صالحة.');
+        }
+    }
+    return array_map(static fn ($number) => round($number, 6), $point);
+}
+
+function stopPoint(mixed $point): array {
+    if (!is_array($point)) fail(422, 'المحطة غير صالحة.');
+    return ['name' => cleanText($point['name'] ?? null, 80), 'point' => coordinates($point['point'] ?? null)];
+}
+
+function encode(array $value): string {
+    return json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+}
+
+function member(PDO $db): array {
+    $authorization = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+    $credential = substr($authorization, 7);
+    if (!str_starts_with($authorization, 'Bearer ') || !isToken($credential)) fail(401, 'انضم للرحلة أولًا.');
+    $row = query($db, 'SELECT m.*, t.expires FROM trip_members m JOIN trips t ON t.id=m.trip WHERE credential=?',
+        [hash('sha256', $credential)])->fetch();
+    if (!$row || (int)$row['expires'] <= time()) fail(401, 'انتهت صلاحية العضوية أو الرحلة.');
+    return $row;
+}
+
+function snapshot(PDO $db, string $id): array {
+    $trip = query($db, 'SELECT title, stops, active, meeting, expires FROM trips WHERE id=?', [$id])->fetch();
+    if (!$trip || (int)$trip['expires'] <= time()) fail(404, 'انتهت الرحلة أو أن رابطها غير صالح.');
+    $trip['stops'] = json_decode($trip['stops'], true, flags: JSON_THROW_ON_ERROR);
+    $trip['meeting'] = $trip['meeting'] === null ? null : json_decode($trip['meeting'], true, flags: JSON_THROW_ON_ERROR);
+    $trip['active'] = (int)$trip['active'];
+    $trip['expires'] = (int)$trip['expires'];
+    $trip['members'] = [];
+    foreach (query($db, 'SELECT id,name,role,location,located_at FROM trip_members WHERE trip=? ORDER BY rowid', [$id]) as $row) {
+        $row['location'] = $row['location'] === null ? null : json_decode($row['location'], true, flags: JSON_THROW_ON_ERROR);
+        $row['located_at'] = $row['located_at'] === null ? null : (int)$row['located_at'];
+        $trip['members'][] = $row;
+    }
+    return $trip;
+}
+
+function notify(string $directory, string $trip): void {
+    foreach (glob($directory . '/' . substr($trip, 0, 32) . '-*.sock') ?: [] as $path) {
+        $socket = @stream_socket_client('unix://' . $path, $code, $message, .05);
+        if ($socket) fclose($socket);
+    }
+}
+
+function streamTrip(PDO $db, string $directory, array $member): never {
+    $trip = $member['trip'];
+    $path = $directory . '/' . substr($trip, 0, 32) . '-' . bin2hex(random_bytes(5)) . '.sock';
+    $socket = @stream_socket_server('unix://' . $path);
+    if (!$socket) fail(503, 'تعذر فتح الاتصال اللحظي.');
+    chmod($path, 0600);
+    register_shutdown_function(static function () use ($socket, $path): void {
+        fclose($socket);
+        if (is_file($path) || file_exists($path)) unlink($path);
+    });
+    header('Content-Type: text/event-stream');
+    header('X-Accel-Buffering: no');
+    while (ob_get_level() > 0) ob_end_flush();
+    set_time_limit(0);
+    $until = min((int)$member['expires'], time() + 300);
+    do {
+        try {
+            echo 'data: ' . encode(snapshot($db, $trip)) . "\n\n";
+        } catch (HttpError) {
+            break;
+        }
+        flush();
+        if (connection_aborted() || time() >= $until) break;
+        $remaining = max(1, $until - time());
+        $connection = @stream_socket_accept($socket, $remaining);
+        if (!$connection) break;
+        fclose($connection);
+        while ($connection = @stream_socket_accept($socket, 0)) fclose($connection);
+    } while (true);
+    exit;
+}
+
+function placeId(mixed $id): string {
+    if (!is_string($id) || !preg_match('/\A[a-z0-9]{1,14}-[a-z0-9]{1,14}(?:-[0-9]{1,8})?\z/D', $id)) {
+        fail(422, 'معرّف المكان غير صالح.');
+    }
+    return $id;
+}
+
+function reviewUser(PDO $db, bool $create): ?string {
+    $cookie = $_COOKIE['hail_review'] ?? null;
+    if (isToken($cookie)) {
+        $hash = hash('sha256', $cookie);
+        if (query($db, 'SELECT 1 FROM review_users WHERE id=?', [$hash])->fetchColumn()) return $hash;
+    }
+    if (!$create) return null;
+    $cookie = token();
+    $hash = hash('sha256', $cookie);
+    query($db, 'INSERT INTO review_users (id) VALUES (?)', [$hash]);
+    setcookie('hail_review', $cookie, ['expires' => time() + 31536000, 'httponly' => true,
+        'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off', 'samesite' => 'Strict']);
+    return $hash;
+}
+
+function reviews(PDO $db, string $place, ?string $author): array {
+    $totals = query($db, 'SELECT COUNT(*) total, AVG(rating) average FROM place_ratings WHERE place=?', [$place])->fetch();
+    return ['rating' => $author ? (int)query($db, 'SELECT rating FROM place_ratings WHERE place=? AND author=?',
+        [$place, $author])->fetchColumn() : 0, 'total' => (int)$totals['total'],
+        'average' => $totals['average'] === null ? null : round((float)$totals['average'], 1),
+        'comments' => query($db, 'SELECT comment FROM place_comments WHERE place=? ORDER BY id DESC LIMIT 50',
+            [$place])->fetchAll(PDO::FETCH_COLUMN)];
+}
+
+header('Cache-Control: private, no-store');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: no-referrer');
+try {
+    $state = getenv('HAIL_STATE_DIR');
+    if (!$state || !is_dir($state) || !is_writable($state)) fail(503, 'خدمة الرحلات غير مهيأة.');
+    umask(0077);
+    $db = new PDO('sqlite:' . $state . '/hail.sqlite', options: [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    $db->exec('PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;');
+    if ((int)$db->query('PRAGMA user_version')->fetchColumn() === 0) {
+        $db->exec('PRAGMA journal_mode=WAL;');
+        $db->exec(file_get_contents(__DIR__ . '/trips.sql'));
+        $db->exec('PRAGMA user_version=1;');
+    }
+    $action = $_GET['action'] ?? '';
+    $method = $_SERVER['REQUEST_METHOD'];
+    if ($method === 'GET' && $action === 'stream') streamTrip($db, $state, member($db));
+    if ($method === 'GET' && $action === 'review') reply(reviews($db, placeId($_GET['place'] ?? null), reviewUser($db, false)));
+    if ($method !== 'POST' || stripos($_SERVER['CONTENT_TYPE'] ?? '', 'application/json') !== 0) {
+        fail(405, 'طريقة الطلب غير مدعومة.');
+    }
+    $body = file_get_contents('php://input', length: 16385);
+    if (strlen($body) > 16384) fail(413, 'الطلب كبير جدًا.');
+    try { $input = json_decode($body, true, flags: JSON_THROW_ON_ERROR); }
+    catch (JsonException) { fail(400, 'الطلب غير صالح.'); }
+    if (!is_array($input)) fail(400, 'الطلب غير صالح.');
+
+    if ($action === 'review') {
+        $place = placeId($input['place'] ?? null);
+        $author = reviewUser($db, true);
+        if (array_key_exists('rating', $input)) {
+            $rating = $input['rating'];
+            if (!is_int($rating) || $rating < 1 || $rating > 5) fail(422, 'اختر من نجمة إلى خمس نجوم.');
+            query($db, 'INSERT INTO place_ratings VALUES (?,?,?) ON CONFLICT(place,author) DO UPDATE SET rating=excluded.rating',
+                [$place, $author, $rating]);
+        } else {
+            $comment = cleanText($input['comment'] ?? null, 500);
+            $posted = (int)query($db, 'SELECT MAX(created) FROM place_comments WHERE place=? AND author=?', [$place, $author])->fetchColumn();
+            if (time() - $posted < 5) fail(429, 'انتظر قليلًا قبل إرسال تعليق آخر.');
+            query($db, 'INSERT INTO place_comments (place,author,comment,created) VALUES (?,?,?,?)',
+                [$place, $author, $comment, time()]);
+        }
+        reply(reviews($db, $place, $author));
+    }
+
+    if ($action === 'create' || $action === 'join') {
+        $name = cleanText($input['name'] ?? null, 50);
+        $id = $action === 'create' ? token() : ($input['invite'] ?? null);
+        if (!isToken($id)) fail(404, 'رابط الدعوة غير صالح.');
+        $role = $action === 'create' ? 'owner' : 'member';
+        $credential = token();
+        $memberId = bin2hex(random_bytes(12));
+        $db->exec('BEGIN IMMEDIATE');
+        try {
+            if ($role === 'owner') {
+                $stops = $input['stops'] ?? null;
+                if (!is_array($stops) || !array_is_list($stops) || count($stops) < 2 || count($stops) > 12) {
+                    fail(422, 'أضف محطتين إلى ١٢ محطة.');
+                }
+                query($db, 'DELETE FROM trips WHERE expires<=?', [time()]);
+                query($db, 'INSERT INTO trips (id,title,stops,expires) VALUES (?,?,?,?)',
+                    [$id, cleanText($input['title'] ?? null, 80), encode(array_map('stopPoint', $stops)), time() + 86400]);
+            } else {
+                $trip = snapshot($db, $id);
+                if (count($trip['members']) >= 16) fail(409, 'اكتمل عدد المشاركين.');
+            }
+            query($db, 'INSERT INTO trip_members (id,trip,credential,name,role) VALUES (?,?,?,?,?)',
+                [$memberId, $id, hash('sha256', $credential), $name, $role]);
+            $db->exec('COMMIT');
+        } catch (Throwable $error) {
+            $db->exec('ROLLBACK');
+            throw $error;
+        }
+        notify($state, $id);
+        reply(['invite' => $id, 'credential' => $credential, 'id' => $memberId, 'role' => $role, 'trip' => snapshot($db, $id)], 201);
+    }
+
+    $member = member($db);
+    $id = $member['trip'];
+    if ($action === 'location') {
+        $point = coordinates($input['point'] ?? null);
+        $updated = query($db, 'UPDATE trip_members SET location=?, located_at=? WHERE id=? AND (located_at IS NULL OR located_at<=?) AND EXISTS (SELECT 1 FROM trips WHERE id=trip_members.trip AND active<json_array_length(stops))',
+            [encode($point), time(), $member['id'], time() - 3])->rowCount();
+        if (!$updated) reply(['ok' => true]);
+    } elseif ($action === 'stop') {
+        query($db, 'UPDATE trip_members SET location=NULL, located_at=NULL WHERE id=?', [$member['id']]);
+    } elseif ($action === 'meeting' || $action === 'advance') {
+        if ($member['role'] !== 'owner') fail(403, 'هذا الإجراء لمنظم الرحلة.');
+        $trip = snapshot($db, $id);
+        if ($trip['active'] >= count($trip['stops'])) fail(409, 'الرحلة منتهية.');
+        if ($action === 'meeting') {
+            $point = $input['meeting'] ?? null;
+            query($db, 'UPDATE trips SET meeting=? WHERE id=? AND active<json_array_length(stops)', [$point === null ? null : encode(stopPoint($point)), $id]);
+        } else {
+            if (($input['active'] ?? null) !== $trip['active']) fail(409, 'تغيّرت المحطة بالفعل.');
+            $db->exec('BEGIN IMMEDIATE');
+            try {
+                $updated = query($db, 'UPDATE trips SET active=active+1,meeting=NULL WHERE id=? AND active=?',
+                    [$id, $trip['active']])->rowCount();
+                if (!$updated) fail(409, 'تغيّرت المحطة بالفعل.');
+                if ($trip['active'] + 1 >= count($trip['stops'])) {
+                    query($db, 'UPDATE trip_members SET location=NULL,located_at=NULL WHERE trip=?', [$id]);
+                }
+                $db->exec('COMMIT');
+            } catch (Throwable $error) {
+                $db->exec('ROLLBACK');
+                throw $error;
+            }
+        }
+    } else {
+        fail(404, 'الإجراء غير متاح.');
+    }
+    notify($state, $id);
+    reply(['ok' => true]);
+} catch (HttpError $error) {
+    reply(['error' => $error->getMessage()], $error->getCode());
+} catch (Throwable $error) {
+    error_log('HAIL SQLite API: ' . get_class($error));
+    reply(['error' => 'تعذر إتمام الطلب.'], 500);
+}

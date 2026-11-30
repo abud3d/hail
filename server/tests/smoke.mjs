@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+
+const base = process.argv[2];
+if (!base) throw new Error('Pass the URL of an isolated test deployment.');
+const api = new URL('api.php', base);
+async function call(action, {data, credential, cookie, expected = 200} = {}) {
+  const url = new URL(api);
+  url.searchParams.set('action', action);
+  if (action === 'review' && !data) url.searchParams.set('place', place);
+  const headers = {};
+  if (credential) headers.Authorization = 'Bearer ' + credential;
+  if (cookie) headers.Cookie = cookie;
+  if (data) headers['Content-Type'] = 'application/json';
+  const response = await fetch(url, {method: data ? 'POST' : 'GET', headers,
+    body: data ? JSON.stringify(data) : undefined, signal: AbortSignal.timeout(12000)});
+  assert.equal(response.status, expected, action);
+  if (action === 'stream' && response.ok) return response;
+  return {payload: await response.json(), headers: response.headers};
+}
+
+function events(response) {
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  return {
+    async next() {
+      while (!buffer.includes('\n\n')) {
+        const {value, done} = await reader.read();
+        assert.equal(done, false, 'stream disconnected');
+        buffer += value;
+      }
+      const end = buffer.indexOf('\n\n');
+      const event = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      assert.ok(event.startsWith('data: '));
+      return JSON.parse(event.slice(6));
+    },
+    close: () => reader.cancel()
+  };
+}
+
+const place = 'qa' + Date.now().toString(36) + '-one';
+const stops = [{name: 'First', point: [41.69, 27.52]}, {name: 'Second', point: [41.73, 27.55]}];
+const {payload: owner} = await call('create', {
+  data: {name: 'Coordinator', title: 'Integration test', stops}, expected: 201
+});
+const {payload: guest} = await call('join', {data: {name: 'Participant', invite: owner.invite}, expected: 201});
+assert.deepEqual(guest.trip.stops, stops);
+await call('stream', {expected: 401});
+const ownerStream = events(await call('stream', {credential: owner.credential}));
+const guestStream = events(await call('stream', {credential: guest.credential}));
+assert.equal((await ownerStream.next()).members.length, 2);
+assert.equal((await guestStream.next()).members.length, 2);
+const meeting = {name: 'Meeting', point: [41.71, 27.53]};
+await call('meeting', {credential: guest.credential, data: {meeting}, expected: 403});
+await call('meeting', {credential: owner.credential, data: {meeting}});
+assert.deepEqual((await ownerStream.next()).meeting, meeting);
+assert.deepEqual((await guestStream.next()).meeting, meeting);
+await call('location', {credential: guest.credential, data: {point: [41.72, 27.52]}});
+assert.deepEqual((await ownerStream.next()).members[1].location, [41.72, 27.52]);
+assert.deepEqual((await guestStream.next()).members[1].location, [41.72, 27.52]);
+await call('stop', {credential: guest.credential, data: {}});
+assert.equal((await ownerStream.next()).members[1].location, null);
+assert.equal((await guestStream.next()).members[1].location, null);
+await call('advance', {credential: owner.credential, data: {active: 0}});
+const next = await guestStream.next();
+assert.equal(next.active, 1);
+assert.equal(next.meeting, null);
+await call('advance', {credential: owner.credential, data: {active: 0}, expected: 409});
+await Promise.all([ownerStream.close(), guestStream.close()]);
+
+const rating = await call('review', {data: {place, rating: 5}});
+const cookie = rating.headers.get('set-cookie').split(';')[0];
+assert.match(rating.headers.get('set-cookie'), /httponly/i);
+await call('review', {cookie, data: {place, rating: 4}});
+await call('review', {cookie, data: {place, comment: 'Integration test'}});
+const shared = await call('review');
+assert.equal(shared.payload.rating, 0);
+assert.equal(shared.payload.total, 1);
+assert.equal(shared.payload.average, 4);
+assert.deepEqual(shared.payload.comments, ['Integration test']);
+console.log('PASS: SQLite reviews, invite, independent live streams, GPS sharing and stop, organizer authorization and station advancement.');

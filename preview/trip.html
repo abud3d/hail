@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>الرحلة الجماعية · دليل حائل</title>
+  <link rel="stylesheet" href="./site.css?v=group-trip">
+  <script defer src="./atlas.js?v=group-trip"></script>
+  <script defer src="./trip.js"></script>
+</head>
+<body>
+<header><div class="wrap top"><a class="brand" href="./index.html#atlas">خريطة حائل</a></div></header>
+<main class="wrap trip-page">
+  <h1 id="trip-title">الرحلة الجماعية</h1>
+  <p id="trip-status" role="status"></p>
+  <form id="trip-form" class="trip-box">
+    <label>اسمك في الرحلة<input name="name" required maxlength="50" autocomplete="nickname"></label>
+    <div id="trip-builder">
+      <label>اسم الرحلة<input name="title" maxlength="80"></label>
+      <label>اسم المحطة التالية لإضافتها<input id="trip-stop-name" maxlength="80"></label>
+      <p>اضغط على الخريطة بالترتيب لإضافة محطتين على الأقل.</p>
+      <ol id="draft-stops"></ol>
+    </div>
+    <button id="trip-submit" type="submit">إنشاء الرحلة</button>
+  </form>
+  <section id="trip-controls" class="trip-box" hidden>
+    <div class="tools">
+      <button id="trip-share" type="button">نسخ رابط الدعوة</button>
+      <button id="trip-location" type="button">مشاركة موقعي</button>
+      <button id="trip-route" type="button">احسب طريقي إلى الوجهة</button>
+    </div>
+    <label id="invite-label" hidden>رابط الدعوة<input id="invite-link" readonly></label>
+    <div id="trip-owner" class="tools" hidden>
+      <button id="trip-meet" type="button" aria-pressed="false">حدد نقطة التقاء على الخريطة</button>
+      <button id="trip-meet-clear" type="button" hidden>إلغاء نقطة الالتقاء</button>
+      <button id="trip-next" type="button">المحطة التالية</button>
+    </div>
+    <p id="trip-destination"></p>
+    <p id="trip-routing-status" role="status"></p>
+  </section>
+  <div id="trip-atlas-view" class="map-view">
+    <div id="trip-atlas-tiles" class="map-tiles" aria-hidden="true"></div>
+    <canvas id="trip-atlas-points" class="interactive-map" tabindex="0" aria-label="خريطة الرحلة والمحطات والمشاركين"></canvas>
+    <div class="atlas-controls">
+      <button id="trip-zoom-in" type="button" aria-label="تكبير">+</button>
+      <button id="trip-zoom-out" type="button" aria-label="تصغير">−</button>
+    </div>
+    <a id="trip-atlas-credit" class="atlas-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+  </div>
+  <div class="trip-columns">
+    <section id="trip-stops-panel" class="trip-box" hidden><h2>المحطات</h2><ol id="trip-stops"></ol></section>
+    <section id="trip-members-panel" class="trip-box" hidden><h2>المشاركون</h2><ul id="trip-members"></ul></section>
+  </div>
+</main>
+</body>
+</html>

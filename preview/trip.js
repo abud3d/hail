@@ -1,0 +1,276 @@
+'use strict';
+
+const el = id => document.getElementById(id);
+const colors = ['#1757e6', '#b23b18', '#7850b1', '#08795e', '#a42f72', '#7a6320', '#285963', '#4c1680'];
+const format = new Intl.NumberFormat('ar-SA', {maximumFractionDigits: 1});
+const draft = [];
+let invite = location.hash.slice(1);
+let account, trip, watch, sending, lastSent = 0, meetingMode = false;
+let routePoints = [], routedDestination, routeRequest = 0;
+const map = createAtlas({prefix: 'trip-', onMapPoint: selectPoint});
+map.setVisible(true);
+
+function status(message) {
+  el('trip-status').textContent = message;
+}
+
+async function request(action, data, token = account?.credential, signal) {
+  const headers = {};
+  if (data) headers['Content-Type'] = 'application/json';
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const response = await fetch('./api.php?action=' + action, {
+    method: data ? 'POST' : 'GET', headers, body: data ? JSON.stringify(data) : undefined, signal,
+    cache: 'no-store'
+  });
+  if (action === 'stream' && response.ok) return response;
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(payload.error || 'خدمة الرحلات تحتاج نسخة HAIL المتصلة بخادم SQLite.');
+    error.status = response.status;
+    throw error;
+  }
+  return payload;
+}
+
+function button(label, click) {
+  const node = document.createElement('button');
+  node.type = 'button';
+  node.textContent = label;
+  node.addEventListener('click', click);
+  return node;
+}
+
+function selectPoint(point) {
+  if (!account && !invite) {
+    if (draft.length >= 12) { status('الحد الأقصى ١٢ محطة.'); return; }
+    const name = el('trip-stop-name');
+    draft.push({point, name: name.value.trim() || 'المحطة ' + format.format(draft.length + 1)});
+    name.value = '';
+    renderDraft();
+  } else if (meetingMode && account?.role === 'owner') {
+    setMeetingMode(false);
+    changeTrip('meeting', {meeting: {name: 'نقطة الالتقاء', point}});
+  }
+}
+
+function renderDraft() {
+  el('draft-stops').replaceChildren(...draft.map((stop, index) => {
+    const item = document.createElement('li');
+    item.append(document.createTextNode(stop.name + ' '),
+      button('حذف', () => { draft.splice(index, 1); renderDraft(); }));
+    return item;
+  }));
+  drawMap(draft);
+}
+
+function drawMap(stops, frame = false) {
+  const shapes = stops.map(stop => ({coordinates: [stop.point], color: '#9a5515'}));
+  if (stops.length > 1) shapes.unshift({coordinates: stops.map(stop => stop.point), color: '#cc945a'});
+  if (routePoints.length > 1) shapes.push({coordinates: routePoints, color: '#2259da'});
+  if (trip?.meeting) shapes.push({coordinates: [trip.meeting.point], color: '#1c1728'});
+  trip?.members.forEach((person, index) => {
+    if (person.location) shapes.push({coordinates: [person.location], color: colors[index % colors.length]});
+  });
+  map.plot(shapes, frame);
+}
+
+function setMeetingMode(value) {
+  meetingMode = value;
+  el('trip-meet').setAttribute('aria-pressed', String(value));
+  el('trip-meet').textContent = value ? 'إلغاء اختيار النقطة' : 'حدد نقطة التقاء على الخريطة';
+  if (value) status('اضغط على الخريطة لتثبيت نقطة الالتقاء.');
+}
+
+function currentDestination() {
+  return trip?.meeting || trip?.stops[trip.active];
+}
+
+function renderTrip(data, frame = false) {
+  trip = data;
+  const target = currentDestination();
+  const signature = target ? JSON.stringify(target.point) : '';
+  if (routedDestination !== signature) {
+    if (routedDestination) el('trip-routing-status').textContent = target
+      ? 'تغيّرت الوجهة. احسب الطريق إليها من جديد.' : '';
+    routeRequest++;
+    routedDestination = signature;
+    routePoints = [];
+    el('trip-route').disabled = !target;
+  }
+  if (!target && watch != null) void stopSharing();
+  el('trip-title').textContent = data.title;
+  el('trip-form').hidden = true;
+  el('trip-controls').hidden = false;
+  el('trip-stops-panel').hidden = false;
+  el('trip-members-panel').hidden = false;
+  el('trip-owner').hidden = account.role !== 'owner';
+  el('trip-meet-clear').hidden = !data.meeting;
+  el('trip-meet').disabled = !target;
+  el('trip-next').disabled = data.active >= data.stops.length;
+  el('trip-next').textContent = data.active === data.stops.length - 1 ? 'إنهاء الرحلة' : 'المحطة التالية';
+  el('trip-location').disabled = !target;
+  el('trip-destination').textContent = target ? 'الوجهة الحالية: ' + target.name : 'انتهت الرحلة.';
+  el('trip-stops').replaceChildren(...data.stops.map((stop, index) => {
+    const item = document.createElement('li');
+    item.append(button(stop.name, () => map.centerAt(stop.point)));
+    if (index === data.active) item.append(' · المحطة الحالية');
+    return item;
+  }));
+  el('trip-members').replaceChildren(...data.members.map((person, index) => {
+    const item = document.createElement('li');
+    const dot = document.createElement('span');
+    dot.className = 'trip-member-dot';
+    dot.style.backgroundColor = colors[index % colors.length];
+    const name = person.name + (person.role === 'owner' ? ' · المنظم' : '');
+    item.append(dot);
+    if (person.location) {
+      item.append(button(name, () => map.centerAt(person.location)),
+        ' · آخر تحديث ' + new Date(person.located_at * 1000).toLocaleTimeString('ar-SA', {hour: '2-digit', minute: '2-digit'}));
+    } else item.append(name + ' · موقعه غير مشارك');
+    return item;
+  }));
+  drawMap(data.stops, frame);
+}
+
+async function receiveEvents() {
+  while (account) {
+    try {
+      const response = await request('stream');
+      if (!response.headers.get('content-type')?.startsWith('text/event-stream') || !response.body) {
+        const error = new Error('الاتصال اللحظي غير مهيأ على هذا الخادم.');
+        error.status = 503;
+        throw error;
+      }
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      let pending = '';
+      try {
+        while (true) {
+          const {value, done} = await reader.read();
+          if (done) break;
+          pending += value;
+          let boundary;
+          while ((boundary = pending.indexOf('\n\n')) >= 0) {
+            const event = pending.slice(0, boundary);
+            pending = pending.slice(boundary + 2);
+            if (event.startsWith('data: ')) {
+              renderTrip(JSON.parse(event.slice(6)), !trip);
+              if (el('trip-status').textContent === 'انقطع الاتصال. تجري استعادته…') status('');
+            }
+          }
+        }
+      } finally { reader.releaseLock(); }
+    } catch (error) {
+      if ([401, 403, 404, 503].includes(error.status)) {
+        if (watch != null) void stopSharing();
+        status(error.message);
+        return;
+      }
+    }
+    status('انقطع الاتصال. تجري استعادته…');
+    await new Promise(resolve => setTimeout(resolve, 2000));
+  }
+}
+
+async function changeTrip(action, input) {
+  try {
+    await request(action, input);
+    status('');
+  } catch (error) { status(error.message); }
+}
+
+el('trip-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const data = new FormData(event.currentTarget);
+  el('trip-submit').disabled = true;
+  try {
+    const payload = invite ? await request('join', {invite, name: data.get('name')})
+      : await request('create', {name: data.get('name'), title: data.get('title'), stops: draft});
+    const {trip: snapshot, ...membership} = payload;
+    account = membership;
+    invite = membership.invite;
+    history.replaceState(null, '', '#' + invite);
+    try { sessionStorage.setItem('hail-trip-' + invite, JSON.stringify(account)); } catch {}
+    status('');
+    renderTrip(snapshot, true);
+    void receiveEvents();
+  } catch (error) { status(error.message); }
+  finally { el('trip-submit').disabled = false; }
+});
+
+el('trip-share').addEventListener('click', async () => {
+  const link = el('invite-link');
+  link.value = location.href;
+  el('invite-label').hidden = false;
+  try {
+    await navigator.clipboard.writeText(link.value);
+    status('نُسخ رابط الدعوة. تنتهي الرحلة بعد ٢٤ ساعة من إنشائها.');
+  } catch { link.select(); }
+});
+
+async function stopSharing() {
+  if (watch != null) navigator.geolocation.clearWatch(watch);
+  watch = null;
+  el('trip-location').textContent = 'مشاركة موقعي';
+  el('trip-location').disabled = true;
+  await sending;
+  await changeTrip('stop', {});
+  el('trip-location').disabled = !currentDestination();
+}
+
+el('trip-location').addEventListener('click', async () => {
+  if (watch != null) { await stopSharing(); return; }
+  if (!navigator.geolocation || !isSecureContext) { status('تحديد الموقع يحتاج اتصال HTTPS.'); return; }
+  el('trip-location').textContent = 'إيقاف مشاركة موقعي';
+  lastSent = 0;
+  watch = navigator.geolocation.watchPosition(({coords}) => {
+    if (watch == null || sending || Date.now() - lastSent < 4000) return;
+    lastSent = Date.now();
+    sending = request('location', {point: [coords.longitude, coords.latitude]})
+      .catch(error => status(error.message)).finally(() => { sending = null; });
+  }, error => {
+    status('تعذر تحديد موقعك.');
+    if (error.code === 1 && watch != null) {
+      navigator.geolocation.clearWatch(watch);
+      watch = null;
+      el('trip-location').textContent = 'مشاركة موقعي';
+    }
+  }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 2000});
+});
+
+el('trip-meet').addEventListener('click', () => setMeetingMode(!meetingMode));
+el('trip-meet-clear').addEventListener('click', () => changeTrip('meeting', {meeting: null}));
+el('trip-next').addEventListener('click', () => changeTrip('advance', {active: trip.active}));
+el('trip-route').addEventListener('click', async () => {
+  const target = currentDestination();
+  if (!target || !navigator.geolocation) return;
+  const requestId = ++routeRequest;
+  const message = el('trip-routing-status');
+  el('trip-route').disabled = true;
+  message.textContent = 'يجري تحديد موقعك وحساب طريق السيارة عبر OpenStreetMap…';
+  try {
+    const coords = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(
+      result => resolve(result.coords), reject, {enableHighAccuracy: true, timeout: 12000}));
+    if (requestId !== routeRequest) return;
+    const points = [[coords.longitude, coords.latitude], target.point].map(point => point.join(',')).join(';');
+    const result = await fetch('https://routing.openstreetmap.de/routed-car/route/v1/driving/' + points +
+      '?overview=full&geometries=geojson', {referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(12000)});
+    const path = (await result.json()).routes?.[0];
+    if (!result.ok || !path?.geometry?.coordinates?.length) throw new Error('route');
+    if (requestId !== routeRequest) return;
+    routePoints = path.geometry.coordinates;
+    message.textContent = format.format(path.distance / 1000) + ' كم · ' + format.format(Math.ceil(path.duration / 60)) + ' دقيقة تقريبًا';
+    drawMap(trip.stops, true);
+  } catch {
+    if (requestId === routeRequest) message.textContent = 'تعذر حساب طريق السيارة إلى الوجهة.';
+  } finally {
+    if (requestId === routeRequest) el('trip-route').disabled = false;
+  }
+});
+
+if (invite) {
+  el('trip-builder').hidden = true;
+  el('trip-submit').textContent = 'انضمام';
+  try { account = JSON.parse(sessionStorage.getItem('hail-trip-' + invite)); } catch {}
+  if (account?.credential) void receiveEvents();
+  else status('انضم باسمك لرؤية المحطات. مشاركة موقعك اختيارية بعد الانضمام.');
+}

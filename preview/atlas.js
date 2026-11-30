@@ -1,6 +1,6 @@
 'use strict';
 
-function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, nearbyPlaces, onSelect} = {}) {
+function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, nearbyPlaces, onSelect, onMapPoint} = {}) {
   const element = id => document.getElementById(prefix + id);
   const view = element('atlas-view');
   const canvas = element('atlas-points');
@@ -26,7 +26,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   let routePoints = [], routes = [], routeRequest = 0, savedView = '';
   let savedMarkers = null, searchView, watchId, following = false, heading = 0;
   const resultsFor = places => places.map(place => ({place, points: place.coordinates.map(project)}));
-  if (!terrainLayer) {
+  if (!prefix) {
     try {
       const last = JSON.parse(localStorage.getItem('hail-map-view'));
       if (last?.center?.length === 2 && last.center.every(n => Number.isFinite(n) && n >= 0 && n <= 1) &&
@@ -38,7 +38,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   }
 
   function saveView() {
-    if (terrainLayer || !visible || savedMarkers || watchId != null) return;
+    if (prefix || !visible || savedMarkers || watchId != null) return;
     const view = JSON.stringify({center, zoom});
     if (view === savedView) return;
     savedView = view;
@@ -448,8 +448,8 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
       if (pixels.length === 1) {
         const [[x,y]] = pixels;
         ctx.beginPath();
-        ctx.arc(x,y,place === selected ? 8 : 5,0,Math.PI*2);
-        ctx.fillStyle = place === selected ? '#a74c18' : '#146655';
+        ctx.arc(x,y,place.color || place === selected ? 8 : 5,0,Math.PI*2);
+        ctx.fillStyle = place.color || (place === selected ? '#a74c18' : '#146655');
         ctx.fill();
         ctx.strokeStyle = '#fff';
         ctx.lineWidth = 1.5;
@@ -457,7 +457,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
       } else {
         ctx.beginPath();
         pixels.forEach(([x,y],i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
-        ctx.strokeStyle = '#9c3919';
+        ctx.strokeStyle = place.color || '#9c3919';
         ctx.lineWidth = place === selected ? 6 : 3;
         ctx.stroke();
       }
@@ -583,6 +583,13 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
       }
     }
     if (nearest && list && watchId == null) focusPlace(nearest);
+    else if (onMapPoint) {
+      const world = size * 2 ** zoom;
+      const x = center[0] + (event.clientX - left - view.clientWidth / 2) / world;
+      const y = center[1] + (event.clientY - top - view.clientHeight / 2) / world;
+      onMapPoint([Math.max(-180, Math.min(180, x * 360 - 180)),
+        Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI]);
+    }
   }
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     canvas.addEventListener(type, finishPointer);
@@ -642,6 +649,16 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   new ResizeObserver(() => draw()).observe(view);
   return {
     focusPlace,
+    plot(places, frame = false) {
+      results = resultsFor(places);
+      if (frame && results.length) fit();
+      else draw();
+    },
+    centerAt(point) {
+      center = project(point);
+      zoom = 15;
+      draw();
+    },
     setSavedView(places) {
       if (places && !savedMarkers) {
         searchView = {center, zoom};

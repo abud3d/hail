@@ -286,40 +286,65 @@ function renderReviews(container, place, expanded = false) {
     return {rating: Number.isInteger(rating) && rating >= 1 && rating <= 5 ? rating : 0,
       comments: comments.filter(comment => typeof comment === 'string')};
   }
+  let server = location.protocol === 'file:' ? false : null;
+  let shared = null;
+  const forms = [ratingForm, commentForm];
   function render() {
-    const {rating, comments} = read();
+    const {rating, comments, total, average} = shared || read();
     ratingInput.value = rating ? String(rating) : '';
-    summary.textContent = rating || comments.length
-      ? `· ${rating ? '★ ' + count.format(rating) + '/٥ · ' : ''}${count.format(comments.length)} تعليق` : '';
+    summary.textContent = rating || comments.length || total
+      ? `· ${average != null ? '★ ' + count.format(average) + '/٥ · ' : rating ? '★ ' + count.format(rating) + '/٥ · ' : ''}${count.format(comments.length)} تعليق` : '';
     list.replaceChildren(...comments.map(comment => {
       const item = document.createElement('li');
       item.textContent = comment;
       return item;
     }));
   }
+
+  async function reviewRequest(change) {
+    const response = await fetch('./api.php?action=review&place=' + encodeURIComponent(place.id), change ? {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({place: place.id, ...change})
+    } : {cache: 'no-store'});
+    if (!change && response.status === 404) { server = false; return; }
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'تعذر تحميل التقييمات.');
+    server = true;
+    shared = data;
+    reviews.querySelector('.muted').textContent = 'التقييمات والتعليقات مشتركة في دليل حائل.';
+    render();
+  }
+
+  async function save(change) {
+    const buttons = forms.map(form => form.querySelector('button'));
+    buttons.forEach(button => { button.disabled = true; });
+    try {
+      if (server === null) await reviewRequest();
+      if (server) await reviewRequest(change);
+      else {
+        const {rating, comments} = read();
+        const value = change.rating ? [change.rating, ...comments] : [rating, change.comment, ...comments];
+        if (!writeLocalList(key, value)) throw new Error('تعذر الحفظ في هذا المتصفح.');
+      }
+      if (change.comment) commentInput.value = '';
+      status.textContent = change.rating ? 'حُفظ تقييمك.' : 'حُفظ تعليقك.';
+      render();
+    } catch (error) { status.textContent = error.message; }
+    finally { buttons.forEach(button => { button.disabled = false; }); }
+  }
+
   ratingForm.addEventListener('submit', event => {
     event.preventDefault();
     const rating = Number(ratingInput.value);
-    if (!Number.isInteger(rating) || rating < 1 || rating > 5) return;
-    if (!writeLocalList(key, [rating, ...read().comments])) {
-      status.textContent = 'تعذر حفظ التقييم في هذا المتصفح.';
-      return;
-    }
-    status.textContent = 'حُفظ تقييمك.';
-    render();
+    if (Number.isInteger(rating) && rating >= 1 && rating <= 5) void save({rating});
   });
   commentForm.addEventListener('submit', event => {
     event.preventDefault();
     const comment = commentInput.value.trim();
-    if (!comment || comment.length > 500) return;
-    const {rating, comments} = read();
-    if (!writeLocalList(key, [rating, comment, ...comments])) {
-      status.textContent = 'تعذر حفظ التعليق في هذا المتصفح.';
-      return;
-    }
-    commentInput.value = '';
-    status.textContent = 'حُفظ تعليقك.';
-    render();
+    if (comment && comment.length <= 500) void save({comment});
+  });
+  reviews.addEventListener('toggle', () => {
+    if (reviews.open && server === null) void reviewRequest().catch(error => { status.textContent = error.message; });
   });
   render();
   container.replaceChildren(reviews);
