@@ -7,7 +7,7 @@ const draft = [];
 const stopSource = 'https://www.google.com/maps/d/kml?mid=18fBeGiAoVbLTGNcJoXR2NQUpuaInXepi&forcekml=1';
 const previousLocations = new Map();
 let stopCandidate, catalogRequest, searchVersion = 0;
-let ownPosition;
+let ownPosition, liveView = false;
 let invite = location.hash.slice(1);
 let account, trip, watch, sending, lastSent = 0, meetingMode = false;
 let routePoints = [], routedDestination, routeRequest = 0;
@@ -207,6 +207,9 @@ function renderTrip(data, frame = false) {
   el('trip-next').disabled = data.active >= data.stops.length;
   el('trip-next').textContent = data.active === data.stops.length - 1 ? 'إنهاء الرحلة' : 'المحطة التالية';
   el('trip-location').disabled = !target;
+  el('trip-start').disabled = !target;
+  el('trip-whatsapp').href = 'https://wa.me/?text=' + encodeURIComponent('انضم إلى رحلة ' + data.title + '\n' + location.href);
+  el('trip-live-members').textContent = 'المشاركون (' + format.format(data.members.length) + ')';
   el('trip-destination').textContent = target ? 'الوجهة الحالية: ' + target.name : 'انتهت الرحلة.';
   el('trip-stops').replaceChildren(...data.stops.map((stop, index) => {
     const item = document.createElement('li');
@@ -276,6 +279,33 @@ async function changeTrip(action, input) {
   } catch (error) { status(error.message); }
 }
 
+function setLiveView(enabled) {
+  liveView = enabled;
+  document.body.toggleAttribute('data-trip-live', enabled);
+  el('trip-start').hidden = enabled;
+  el('trip-exit-live').hidden = !enabled;
+  el('trip-live-members').hidden = !enabled;
+  el('trip-show-all').hidden = !enabled;
+  el('trip-members-panel').removeAttribute('data-trip-open');
+  el('trip-live-members').setAttribute('aria-expanded', 'false');
+  if (enabled && trip) {
+    window.scrollTo(0, 0);
+    requestAnimationFrame(() => { if (liveView) drawMap(trip.stops, true); });
+  }
+}
+
+function enterTrip(payload, enterLive = false) {
+  const {trip: snapshot, ...membership} = payload;
+  account = membership;
+  invite = membership.invite;
+  history.replaceState(null, '', '#' + invite);
+  try { sessionStorage.setItem('hail-trip-' + invite, JSON.stringify(account)); } catch {}
+  status('');
+  renderTrip(snapshot, true);
+  if (enterLive) setLiveView(true);
+  void receiveEvents();
+}
+
 el('trip-form').addEventListener('submit', async event => {
   event.preventDefault();
   const data = new FormData(event.currentTarget);
@@ -283,16 +313,34 @@ el('trip-form').addEventListener('submit', async event => {
   try {
     const payload = invite ? await request('join', {invite, name: data.get('name')})
       : await request('create', {name: data.get('name'), title: data.get('title'), stops: draft});
-    const {trip: snapshot, ...membership} = payload;
-    account = membership;
-    invite = membership.invite;
-    history.replaceState(null, '', '#' + invite);
-    try { sessionStorage.setItem('hail-trip-' + invite, JSON.stringify(account)); } catch {}
-    status('');
-    renderTrip(snapshot, true);
-    void receiveEvents();
+    enterTrip(payload, Boolean(invite));
   } catch (error) { status(error.message); }
   finally { el('trip-submit').disabled = false; }
+});
+
+async function autoJoin() {
+  el('trip-form').hidden = true;
+  status('يجري الانضمام إلى الرحلة…');
+  try {
+    const suffix = Array.from(crypto.getRandomValues(new Uint8Array(2)), n => n.toString(16).padStart(2, '0')).join('');
+    const payload = await request('join', {invite, name: 'مشارك ' + suffix});
+    enterTrip(payload, true);
+    status('انضممت إلى الرحلة. اختر «مشاركة موقعي» لتظهر سيارتك للمشاركين.');
+  } catch (error) {
+    el('trip-form').hidden = false;
+    status(error.message);
+  }
+}
+
+el('trip-start').addEventListener('click', () => {
+  setLiveView(true);
+  el('trip-route').click();
+});
+el('trip-show-all').addEventListener('click', () => { if (trip) drawMap(trip.stops, true); });
+el('trip-exit-live').addEventListener('click', () => setLiveView(false));
+el('trip-live-members').addEventListener('click', event => {
+  const open = el('trip-members-panel').toggleAttribute('data-trip-open');
+  event.currentTarget.setAttribute('aria-expanded', String(open));
 });
 
 async function shareTrip(useSystemShare) {
@@ -369,7 +417,7 @@ el('trip-route').addEventListener('click', async () => {
     routePoints = path.geometry.coordinates;
     message.textContent = format.format(path.distance / 1000) + ' كم · ' + format.format(Math.ceil(path.duration / 60)) + ' دقيقة تقريبًا';
     drawMap(trip.stops, true);
-    el('trip-atlas-view').scrollIntoView({block: 'center'});
+    if (!liveView) el('trip-atlas-view').scrollIntoView({block: 'center'});
   } catch {
     if (requestId === routeRequest) message.textContent = 'تعذر حساب طريق السيارة إلى الوجهة.';
   } finally {
@@ -382,6 +430,10 @@ if (invite) {
   el('trip-builder').hidden = true;
   el('trip-submit').textContent = 'انضمام';
   try { account = JSON.parse(sessionStorage.getItem('hail-trip-' + invite)); } catch {}
-  if (account?.credential) void receiveEvents();
-  else status('انضم باسمك لرؤية المحطات. مشاركة موقعك اختيارية بعد الانضمام.');
+  if (account?.credential) {
+    el('trip-form').hidden = true;
+    if (account.role === 'member') setLiveView(true);
+    void receiveEvents();
+  } else if (/^[a-f0-9]{64}$/.test(invite)) void autoJoin();
+  else status('رابط الدعوة غير صالح.');
 }

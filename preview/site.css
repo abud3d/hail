@@ -229,3 +229,38 @@ body[data-page="atlas"] > :is(header, footer, .mobile-nav) { display: none; }
 #trip-add-stop, #trip-route { background: var(--hero); color: var(--hero-text); font-weight: 700; }
 #trip-add-stop { min-width: 2.8rem; }
 #trip-stop-results { margin-block: .35rem; padding-inline-start: 1rem; }
+
+#trip-whatsapp {
+  background: var(--panel); color: var(--link); border: 1px solid var(--line);
+  border-radius: .55rem; padding: .53rem .68rem; text-decoration: none;
+}
+#trip-start { background: var(--hero); color: var(--hero-text); font-weight: 700; }
+body[data-trip-live] { overflow: hidden; padding: 0; }
+body[data-trip-live] > header { display: none; }
+body[data-trip-live] .trip-page {
+  position: fixed; inset: 0; margin: 0; width: 100%; padding: 0; isolation: isolate;
+}
+body[data-trip-live] #trip-title,
+body[data-trip-live] #trip-stops-panel { display: none; }
+body[data-trip-live] #trip-atlas-view { position: absolute; inset: 0; height: 100%; border: 0; border-radius: 0; }
+body[data-trip-live] #trip-atlas-view .atlas-controls { top: auto; bottom: 2rem; }
+body[data-trip-live] #trip-controls,
+body[data-trip-live] #trip-members-panel,
+body[data-trip-live] #trip-status {
+  position: absolute; z-index: 2; inset-inline-start: .65rem;
+  width: min(28rem, calc(100% - 1.3rem)); overflow: auto; margin: 0;
+}
+body[data-trip-live] #trip-controls { top: calc(.65rem + env(safe-area-inset-top)); max-height: 39dvh; }
+body[data-trip-live] #trip-controls .tools { gap: .3rem; }
+body[data-trip-live] #trip-controls .tools :is(button,a) { font-size: .875rem; padding: .3rem .45rem; }
+body[data-trip-live] #trip-controls p { margin-block: .35rem; }
+body[data-trip-live] #trip-status {
+  z-index: 3; inset-block-end: calc(1.8rem + env(safe-area-inset-bottom));
+  padding: .45rem; background: var(--panel); border-radius: .5rem;
+  pointer-events: none;
+}
+body[data-trip-live] #trip-status:empty { display: none; }
+body[data-trip-live] #trip-members-panel {
+  inset-block-end: calc(4.5rem + env(safe-area-inset-bottom)); max-height: 33dvh;
+}
+body[data-trip-live] #trip-members-panel:not([data-trip-open]) { display: none; }

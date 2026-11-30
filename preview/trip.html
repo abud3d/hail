@@ -6,10 +6,10 @@
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
   <title>الرحلة الجماعية · دليل حائل</title>
-  <link rel="stylesheet" href="./site.css?v=trip-planner">
+  <link rel="stylesheet" href="./site.css?v=trip-live-view">
   <script defer src="./data.js"></script>
-  <script defer src="./atlas.js?v=trip-planner"></script>
-  <script defer src="./trip.js?v=trip-planner"></script>
+  <script defer src="./atlas.js?v=trip-live-view"></script>
+  <script defer src="./trip.js?v=trip-live-view"></script>
 </head>
 <body>
 <header><div class="wrap top"><a class="brand" href="./index.html#atlas">خريطة حائل</a></div></header>
@@ -39,9 +39,14 @@
   <section id="trip-controls" class="trip-box" hidden>
     <div class="tools">
       <button id="trip-share" type="button">مشاركة الدعوة</button>
-      <button id="trip-copy" type="button">نسخ رابط الدعوة</button>
+      <button id="trip-copy" type="button">نسخ رابط المسار</button>
+      <a id="trip-whatsapp" target="_blank" rel="noopener noreferrer">واتساب</a>
       <button id="trip-location" type="button">مشاركة موقعي</button>
-      <button id="trip-route" type="button">بدء الملاحة</button>
+      <button id="trip-start" type="button">بدء</button>
+      <button id="trip-route" type="button">احسب الطريق</button>
+      <button id="trip-show-all" type="button" hidden>عرض الجميع</button>
+      <button id="trip-live-members" type="button" aria-controls="trip-members-panel" aria-expanded="false" hidden>المشاركون</button>
+      <button id="trip-exit-live" type="button" hidden>إغلاق ملء الشاشة</button>
     </div>
     <label id="invite-label" hidden>رابط الدعوة<input id="invite-link" readonly></label>
     <div id="trip-owner" class="tools" hidden>
