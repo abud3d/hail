@@ -9,6 +9,20 @@ let account, trip, watch, sending, lastSent = 0, meetingMode = false;
 let routePoints = [], routedDestination, routeRequest = 0;
 const map = createAtlas({prefix: 'trip-', onMapPoint: selectPoint});
 map.setVisible(true);
+el('trip-pick-stop').addEventListener('click', () => {
+  el('trip-atlas-view').scrollIntoView({block: 'center', behavior: 'smooth'});
+  el('trip-atlas-points').focus({preventScroll: true});
+});
+el('trip-join-link').addEventListener('submit', event => {
+  event.preventDefault();
+  const value = el('trip-invite-entry').value.trim();
+  const code = value.includes('#') ? value.slice(value.lastIndexOf('#') + 1) : value;
+  if (!/^[a-f0-9]{64}$/.test(code)) { status('ألصق رابط دعوة صالحًا.'); return; }
+  const url = new URL(location.href);
+  url.hash = code;
+  history.replaceState(null, "", url);
+  location.reload();
+});
 
 function status(message) {
   el('trip-status').textContent = message;
@@ -60,11 +74,14 @@ function renderDraft() {
       button('حذف', () => { draft.splice(index, 1); renderDraft(); }));
     return item;
   }));
+  el('trip-pick-stop').disabled = draft.length >= 12;
+  el('trip-pick-stop').textContent = draft.length >= 12 ? 'اكتمل عدد المحطات'
+    : 'حدد المحطة ' + format.format(draft.length + 1) + ' على الخريطة';
   drawMap(draft);
 }
 
 function drawMap(stops, frame = false) {
-  const shapes = stops.map(stop => ({coordinates: [stop.point], color: '#9a5515'}));
+  const shapes = stops.map((stop, index) => ({coordinates: [stop.point], color: '#9a5515', label: format.format(index + 1)}));
   if (stops.length > 1) shapes.unshift({coordinates: stops.map(stop => stop.point), color: '#cc945a'});
   if (routePoints.length > 1) shapes.push({coordinates: routePoints, color: '#2259da'});
   if (trip?.meeting) shapes.push({coordinates: [trip.meeting.point], color: '#1c1728'});
@@ -100,6 +117,7 @@ function renderTrip(data, frame = false) {
   if (!target && watch != null) void stopSharing();
   el('trip-title').textContent = data.title;
   el('trip-form').hidden = true;
+  el('trip-join-link').hidden = true;
   el('trip-controls').hidden = false;
   el('trip-stops-panel').hidden = false;
   el('trip-members-panel').hidden = false;
@@ -268,6 +286,7 @@ el('trip-route').addEventListener('click', async () => {
 });
 
 if (invite) {
+  el('trip-join-link').hidden = true;
   el('trip-builder').hidden = true;
   el('trip-submit').textContent = 'انضمام';
   try { account = JSON.parse(sessionStorage.getItem('hail-trip-' + invite)); } catch {}

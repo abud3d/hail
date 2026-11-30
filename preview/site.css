@@ -215,3 +215,11 @@ body[data-page="atlas"] > :is(header, footer, .mobile-nav) { display: none; }
 .trip-box li { overflow-wrap: anywhere; margin-block: .3rem; }
 .trip-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .65rem; }
 .trip-member-dot { display: inline-block; width: .7rem; height: .7rem; margin-inline-end: .4rem; border-radius: 50%; }
+
+.map-trip-link {
+  pointer-events: auto; display: inline-block; float: left; margin: 0 0 .35rem;
+  padding: .28rem .7rem; border: 1px solid var(--line); border-radius: 2rem;
+  color: var(--link); background: var(--panel); font-weight: 650; text-decoration: none;
+}
+.map-search { clear: both; }
+#atlas-view .atlas-controls { inset-block-start: calc(var(--map-top) + 8rem); }

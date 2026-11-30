@@ -448,12 +448,19 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
       if (pixels.length === 1) {
         const [[x,y]] = pixels;
         ctx.beginPath();
-        ctx.arc(x,y,place.color || place === selected ? 8 : 5,0,Math.PI*2);
+        ctx.arc(x,y,place.label ? 12 : place.color || place === selected ? 8 : 5,0,Math.PI*2);
         ctx.fillStyle = place.color || (place === selected ? '#a74c18' : '#146655');
         ctx.fill();
         ctx.strokeStyle = '#fff';
         ctx.lineWidth = 1.5;
         ctx.stroke();
+        if (place.label) {
+          ctx.fillStyle = '#fff';
+          ctx.font = '700 14px system-ui';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(place.label, x, y);
+        }
       } else {
         ctx.beginPath();
         pixels.forEach(([x,y],i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
