@@ -185,7 +185,7 @@ function drawMap(stops, frame = false) {
     shapes.push({coordinates: [current], color: colors[index % colors.length], vehicle: true,
       heading: person.id === account?.id && ownPosition ? ownHeading : heading, name: person.name,
       memberId: person.id, online: person.id === account?.id && (watch != null || followWatch != null) ||
-        Number.isFinite(person.located_at) && Date.now() - person.located_at * 1000 < 90000});
+        hasRecentLocation(person)});
   });
   map.plot(shapes, frame);
 }
@@ -195,6 +195,14 @@ function setMeetingMode(value) {
   el('trip-meet').setAttribute('aria-pressed', String(value));
   el('trip-meet').textContent = value ? 'إلغاء اختيار النقطة' : 'حدد نقطة التقاء على الخريطة';
   if (value) status('اضغط على الخريطة لتثبيت نقطة الالتقاء.');
+}
+
+function waitingForGuests() {
+  return account?.role === 'owner' && trip?.members.length === 1 && trip.members[0].id === account.id;
+}
+
+function hasRecentLocation(person) {
+  return Number.isFinite(person.located_at) && Date.now() - person.located_at * 1000 < 90000;
 }
 
 function currentDestination() {
@@ -239,6 +247,7 @@ function renderTrip(data, frame = false) {
     if (index === data.active) item.append(' · المحطة الحالية');
     return item;
   }));
+  el('trip-members-empty').hidden = !waitingForGuests();
   el('trip-members').replaceChildren(...data.members.map((person, index) => {
     const item = document.createElement('li');
     const dot = document.createElement('span');
@@ -248,7 +257,7 @@ function renderTrip(data, frame = false) {
     item.append(dot);
     if (person.location) {
       item.append(button(name, () => map.centerAt(person.location)),
-        ' · آخر تحديث ' + new Date(person.located_at * 1000).toLocaleTimeString('ar-SA', {hour: '2-digit', minute: '2-digit'}));
+        (hasRecentLocation(person) ? ' · الموقع مباشر' : ' · آخر موقع معروف') + ' · ' + new Date(person.located_at * 1000).toLocaleTimeString('ar-SA', {hour: '2-digit', minute: '2-digit'}));
     } else item.append(name + ' · موقعه غير مشارك');
     return item;
   }));
@@ -260,9 +269,16 @@ function renderTrip(data, frame = false) {
   }
 }
 
-function connectionStatus(message, retry = false) {
+function connectionStatus(message, retry = false, terminal = false) {
+  const waiting = !terminal && waitingForGuests();
+  el('trip-connect').dataset.state = waiting ? 'waiting' : retry ? 'retry' : '';
+  if (waiting) {
+    message = 'بانتظار انضمام المشاركين';
+    retry = false;
+  }
   el('trip-connect').hidden = !message;
-  el('trip-connect-status').textContent = message;
+  const text = el('trip-connect-status');
+  if (text.textContent !== message) text.textContent = message;
   el('trip-connect-retry').hidden = !retry;
 }
 
@@ -300,7 +316,7 @@ async function receiveEvents() {
       } catch (error) {
         if ([401, 403, 404].includes(error.status)) {
           if (watch != null) void stopSharing();
-          connectionStatus(error.message);
+          connectionStatus(error.message, false, true);
           return;
         }
         if (error.status === 503) {

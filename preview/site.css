@@ -291,3 +291,7 @@ body[data-trip-guiding] #trip-controls:has(#trip-tools:not([hidden])) {
   80%, 100% { box-shadow: 0 0 0 .45rem #20a76a00; }
 }
 @media (prefers-reduced-motion: reduce) { .trip-presence-live { animation: none; } }
+
+#trip-connect[data-state="waiting"] {
+  border-color: var(--line); color: var(--muted); padding: .3rem .55rem; font-size: .875rem;
+}
