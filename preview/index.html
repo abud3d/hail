@@ -13,18 +13,31 @@
 <header><div class="wrap top"><a class="brand" href="./index.html">دليل حائل</a><button id="theme" type="button">تبديل المظهر</button></div></header>
 <main class="wrap">
 <section class="hero">
+  <p class="eyebrow">المواقع والمسارات في منطقة حائل</p>
   <h1>دليل حائل الجغرافي</h1>
-  <p>تصفّح المواقع والمسارات حسب الاسم أو القسم.</p>
-  <div class="tools">
-    <button id="load-source" type="button">عرض بيانات حائل</button>
-    <label class="upload">فتح ملف KML أو JSON <input id="file" type="file" accept=".kml,.json,application/json,application/vnd.google-earth.kml+xml"></label>
-    <button id="export" type="button" disabled>تنزيل JSON</button>
-    <a id="source-download" href="https://www.google.com/maps/d/kml?mid=18fBeGiAoVbLTGNcJoXR2NQUpuaInXepi&amp;forcekml=1" rel="noreferrer">تنزيل ملف الخريطة المصدر</a>
+  <p>ابحث عن موقع، استعرض المسارات، أو تصفّح الخريطة التفاعلية.</p>
+  <div class="tools hero-actions">
+    <a class="primary" href="#listing">تصفّح الأماكن</a>
+    <button id="open-atlas" type="button" aria-controls="atlas" aria-expanded="false">افتح الخريطة</button>
   </div>
-  <p id="status" role="status">اضغط «عرض بيانات حائل» لجلب المواقع والمسارات من الخريطة الأصلية.</p>
+</section>
+<section id="atlas" aria-labelledby="atlas-title" hidden>
+  <div class="section-head"><h2 id="atlas-title">خريطة حائل التفاعلية</h2>
+  <a href="https://www.google.com/maps/d/viewer?mid=18fBeGiAoVbLTGNcJoXR2NQUpuaInXepi" target="_blank" rel="noopener noreferrer">فتح الخريطة في Google Maps</a></div>
+  <div id="atlas-frame"></div>
 </section>
 <section aria-labelledby="listing">
-  <h2 id="listing">المواقع والمسارات</h2>
+  <div class="section-head"><h2 id="listing">المواقع والمسارات</h2>
+  <details class="data-tools">
+    <summary>أدوات البيانات</summary>
+    <div class="tools">
+      <button id="load-source" type="button">إعادة تحميل بيانات حائل</button>
+      <label class="upload">فتح ملف KML أو JSON <input id="file" type="file" accept=".kml,.json,application/json,application/vnd.google-earth.kml+xml"></label>
+      <button id="export" type="button" disabled>تنزيل JSON</button>
+      <a id="source-download" href="https://www.google.com/maps/d/kml?mid=18fBeGiAoVbLTGNcJoXR2NQUpuaInXepi&amp;forcekml=1" rel="noreferrer">تنزيل ملف الخريطة المصدر</a>
+    </div>
+  </details></div>
+  <p id="status" role="status">يجري تحميل بيانات حائل…</p>
   <div class="filters">
     <label>اسم الموقع<input type="search" id="search" placeholder="ابحث عن موقع"></label>
     <label>القسم<select id="category"></select></label>

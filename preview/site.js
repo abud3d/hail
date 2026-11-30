@@ -105,7 +105,7 @@ function showImport(data) {
   $('status').textContent = `تم تحميل ${format(data.places.length)} سجلًا · دُمج ${format(data.merged)} · تعذرت قراءة ${format(data.skipped)}.`;
 }
 
-$('load-source').addEventListener('click', async () => {
+async function loadSource() {
   const request = ++fileRequest;
   const button = $('load-source');
   button.disabled = true;
@@ -119,10 +119,31 @@ $('load-source').addEventListener('click', async () => {
     const contents = await file.text();
     if (request === fileRequest) showImport(HailData.readKml(contents));
   } catch {
-    if (request === fileRequest) $('status').textContent = 'تعذر جلب المصدر مباشرة. نزّل ملف الخريطة ثم افتحه من جهازك.';
+    if (request === fileRequest) {
+      $('status').textContent = 'تعذر جلب بيانات الخريطة. افتح أدوات البيانات لإعادة المحاولة أو لاختيار الملف من جهازك.';
+      document.querySelector('.data-tools').open = true;
+    }
   } finally {
     button.disabled = false;
   }
+}
+
+$('load-source').addEventListener('click', loadSource);
+$('open-atlas').addEventListener('click', () => {
+  const atlas = $('atlas');
+  const button = $('open-atlas');
+  atlas.hidden = !atlas.hidden;
+  button.setAttribute('aria-expanded', String(!atlas.hidden));
+  button.textContent = atlas.hidden ? 'افتح الخريطة' : 'إخفاء الخريطة';
+  if (atlas.hidden) return;
+  if (!$('atlas-frame').firstChild) {
+    const iframe = document.createElement('iframe');
+    iframe.title = 'خريطة حائل التفاعلية من Google Maps';
+    iframe.referrerPolicy = 'no-referrer';
+    iframe.src = 'https://www.google.com/maps/d/embed?mid=18fBeGiAoVbLTGNcJoXR2NQUpuaInXepi';
+    $('atlas-frame').append(iframe);
+  }
+  atlas.scrollIntoView({block: 'start'});
 });
 
 $('file').addEventListener('change', async () => {
@@ -165,19 +186,8 @@ $('theme').addEventListener('click', () => {
   root.dataset.theme = dark ? 'light' : 'dark';
 });
 load({places: []});
-if (/^https?:$/.test(location.protocol)) {
-  fetch('./places.json')
-    .then(response => {
-      if (!response.ok) throw new Error('Data unavailable');
-      return response.text();
-    })
-    .then(contents => {
-      if (fileRequest) return;
-      const data = HailData.readJson(contents);
-      if (data.places.length) {
-        load(data);
-        $('status').textContent = `تم تحميل ${data.places.length.toLocaleString('ar-SA-u-nu-arab')} سجلًا من ملف المعاينة.`;
-      }
-    })
-    .catch(() => {});
+if (/^https?:$/.test(location.protocol)) loadSource();
+else {
+  $('status').textContent = 'افتح أدوات البيانات واختر ملف KML أو JSON من جهازك.';
+  document.querySelector('.data-tools').open = true;
 }
