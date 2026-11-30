@@ -81,6 +81,8 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
         satellite: ['© Esri, Maxar, Earthstar Geographics, GIS User Community', 'https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9']
       };
       [credit.textContent, credit.href] = credits[source];
+      const dataCredit = element('city-map-credit');
+      if (dataCredit) dataCredit.hidden = source !== 'satellite';
     }
     const c = Math.abs(Math.cos(rotation)), s = Math.abs(Math.sin(rotation));
     const padX = Math.max(0, (width * c + height * s - width) / 2);

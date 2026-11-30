@@ -138,7 +138,7 @@ body[data-page="atlas"] > :is(header, footer, .mobile-nav) { display: none; }
   inset-block-start: calc(var(--map-top) + 5.6rem); inset-inline-start: var(--map-gap);
   inset-inline-end: auto; justify-items: start;
 }
-#atlas-credit { bottom: var(--map-nav-edge); left: var(--map-gap); max-width: calc(100% - 2 * var(--map-gap)); }
+.atlas-credit-group { bottom: var(--map-nav-edge); left: var(--map-gap); max-width: calc(100% - 2 * var(--map-gap)); }
 .map-search input, .map-categories button, #atlas-view .atlas-controls > * { box-shadow: 0 .15rem .55rem #1028202e; }
 .map-layer { border-radius: .55rem; }
 #map-directions { min-width: 2.65rem; text-align: center; padding: .4rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--panel); text-decoration: none; font-size: 1.2rem; }
@@ -205,7 +205,7 @@ body[data-page="atlas"] > :is(header, footer, .mobile-nav) { display: none; }
 }
 #map-navigation-status { margin: 0 0 .35rem; }
 #atlas[data-navigating] :is(#map-search-panel, .map-nav, .atlas-controls) { display: none; }
-#atlas[data-navigating] #atlas-credit { bottom: env(safe-area-inset-bottom); }
+#atlas[data-navigating] .atlas-credit-group { bottom: env(safe-area-inset-bottom); }
 
 .trip-page { padding-block: 1rem; }
 .trip-page h1 { margin: 0; }
@@ -338,5 +338,12 @@ button .ui-icon:not(:only-child) { margin-inline-end: .35rem; }
   #atlas[data-sheet-expanded] .atlas-list { inset-block-start: auto; max-height: 43dvh; }
 }
 
-#atlas[data-city-category][data-sheet-expanded] .atlas-list { inset-block-start: auto; max-height: 32dvh; }
 @media (min-width: 49rem) { .map-search-tools { width: min(46rem, calc(100% - 2 * var(--map-gap))); } }
+
+.atlas-credit-group { display: flex; gap: .35rem; flex-wrap: wrap; }
+#map-sheet-header { touch-action: none; }
+#atlas[data-sheet-mode="compact"] :is(.map-place-extra, #atlas-list-title) { display: none; }
+#atlas[data-sheet-mode="compact"] .atlas-list { max-height: min(43dvh, 20rem); }
+#map-selected-card .map-selected-heading { align-items: center; }
+#map-selected-card .map-selected-heading h3 { margin: 0; }
+#map-selected-card .map-place-actions { align-items: center; margin-block-start: .45rem; }

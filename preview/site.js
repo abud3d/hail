@@ -186,9 +186,6 @@ function renderMapSearch() {
     }
     rows.push(place);
   }
-  const urban = Object.hasOwn(cityCategories, mapCategory || category || '');
-  $('atlas').toggleAttribute('data-city-category', urban);
-  $('city-map-credit').hidden = typeof hailCityPoints === 'undefined' || !hailCityPoints.length;
   atlasMap.setResults(rows, priority, Boolean(query.length || mapCategory));
   const notice = $('atlas-data-status');
   notice.replaceChildren();
@@ -343,9 +340,12 @@ function load(data) {
 function renderSelectedCard(place) {
   const card = $('map-selected-card');
   card.hidden = !place;
-  if (!place) return;
+  if (!place) {
+    if ($('atlas').dataset.sheetMode === 'compact') setMapSheet(true);
+    return;
+  }
   showMapTab('search');
-  setMapSheet(true);
+  setMapSheet('compact');
   $('map-sheet-content').scrollTop = 0;
   $('map-selected-name').textContent = place.name;
   $('map-selected-category').textContent = place.categories.join(' · ');
@@ -620,32 +620,48 @@ function setMapCategory(value) {
   }
 }
 
-function setMapSheet(expanded) {
-  $('map-sheet-content').hidden = !expanded;
-  $('atlas').toggleAttribute('data-sheet-expanded', expanded);
+function setMapSheet(state) {
+  const mode = state === true ? 'expanded' : state === false ? 'collapsed' : state;
+  const expanded = mode === 'expanded';
+  const atlas = $('atlas');
+  atlas.dataset.sheetMode = mode;
+  atlas.toggleAttribute('data-sheet-expanded', expanded);
+  $('map-sheet-content').hidden = mode === 'collapsed';
+  $('map-sheet-results').hidden = !expanded;
   const toggle = $('map-sheet-toggle');
   toggle.setAttribute('aria-expanded', String(expanded));
   toggle.textContent = expanded ? 'طي القائمة' : 'عرض القائمة';
 }
 
-$('map-sheet-toggle').addEventListener('click', () => setMapSheet($('map-sheet-content').hidden));
+function lowerSheet() {
+  const hasPlace = !$('map-selected-card').hidden;
+  setMapSheet($('atlas').dataset.sheetMode === 'expanded' && hasPlace ? 'compact' : false);
+}
+$('map-sheet-toggle').addEventListener('click', () => {
+  if ($('atlas').dataset.sheetMode === 'expanded') lowerSheet();
+  else setMapSheet(true);
+});
+
 const sheet = $('map-sheet-content');
-for (const area of [$('map-sheet-grip'), sheet]) {
+for (const area of [$('map-sheet-grip'), $('map-sheet-header'), sheet]) {
   let gesture;
   area.addEventListener('touchstart', event => {
     const touch = event.touches[0];
-    gesture = event.touches.length === 1 && sheet.scrollTop <= 0 ? [touch.clientX, touch.clientY] : null;
+    gesture = event.touches.length === 1 && (area !== sheet || sheet.scrollTop <= 0)
+      ? [touch.clientX, touch.clientY] : null;
   }, {passive: true});
   area.addEventListener('touchend', event => {
     const touch = event.changedTouches[0];
     if (!gesture || !touch) return;
     const dx = touch.clientX - gesture[0], dy = touch.clientY - gesture[1];
     gesture = null;
-    if (dy > 55 && dy > Math.abs(dx) * 1.2) setMapSheet(false);
+    if (Math.abs(dy) < 45 || Math.abs(dy) <= Math.abs(dx) * 1.2) return;
+    if (dy < 0) setMapSheet(true);
+    else lowerSheet();
   }, {passive: true});
   area.addEventListener('touchcancel', () => { gesture = null; });
 }
-$('atlas').toggleAttribute('data-sheet-expanded', !sheet.hidden);
+setMapSheet(true);
 $('map-search').addEventListener('input', () => {
   setMapSheet(true);
   atlasMap.clearSelection();

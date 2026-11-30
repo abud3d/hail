@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, follow">
 <title>معاينة دليل حائل</title>
-<link rel="stylesheet" href="./site.css?v=hail-city">
+<link rel="stylesheet" href="./site.css?v=unified-sheet">
 <script defer src="./data.js"></script>
-<script defer src="./atlas.js?v=hail-city"></script>
+<script defer src="./atlas.js?v=unified-sheet"></script>
 <script defer src="./city-data.js?v=hail-city"></script>
-<script defer src="./site.js?v=hail-city"></script>
+<script defer src="./site.js?v=unified-sheet"></script>
 </head>
 <body>
 <header><div class="wrap top"><a class="brand" href="#home">دليل حائل</a><nav class="desktop-nav" aria-label="الأقسام"><a href="#atlas">الخريطة</a><a href="#listing">الأماكن</a><a href="#trails">المسارات</a></nav><button id="theme" type="button">تبديل المظهر</button></div></header>
@@ -37,7 +37,10 @@
       <button id="zoom-in" type="button" aria-label="تكبير">+</button>
       <button id="zoom-out" type="button" aria-label="تصغير">−</button>
     </div>
-    <a id="atlas-credit" class="atlas-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+    <div class="atlas-credit atlas-credit-group">
+      <a id="atlas-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+      <a id="city-map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" hidden>© OpenStreetMap</a>
+    </div>
   </div>
   <div id="map-note-pick-banner" hidden>اضغط على الخريطة لاختيار موقع المساهمة. <button id="map-note-pick-cancel" type="button">إلغاء</button></div>
   <div id="map-search-panel" aria-labelledby="atlas-title">
@@ -61,18 +64,26 @@
     </div>
     <section class="atlas-list" aria-labelledby="atlas-list-title">
       <div id="map-sheet-grip" class="map-sheet-grip" aria-hidden="true"></div>
-      <div class="map-list-head">
+      <div id="map-sheet-header" class="map-list-head">
         <h2 id="atlas-list-title">الأماكن القريبة</h2>
         <button id="map-sheet-toggle" type="button" aria-expanded="true" aria-controls="map-sheet-content">طي القائمة</button>
       </div>
       <div id="map-sheet-content">
-        <div class="map-place-actions">
-          <button id="map-clear-place" type="button" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"/></svg>إلغاء التحديد</button>
-          <button id="map-viewport" type="button" aria-pressed="false">ضمن الخريطة</button>
-          <button id="map-place-directions" type="button" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 11 16-7-7 16-2-7-7-2Z"/></svg>الاتجاه إلى الموقع</button>
-        </div>
-        <p id="city-map-credit" class="muted" hidden>بيانات تصنيفات المدينة · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></p>
-        <p id="atlas-data-status" class="muted" role="status"></p>
+        <article id="map-selected-card" hidden>
+          <div class="map-selected-heading">
+            <h3 id="map-selected-name"></h3>
+            <button id="map-clear-place" type="button" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"/></svg>إلغاء التحديد</button>
+          </div>
+          <div class="map-place-actions">
+            <button id="map-place-directions" type="button" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 11 16-7-7 16-2-7-7-2Z"/></svg>الاتجاه</button>
+            <a id="map-selected-more" aria-label="المزيد عن الموقع">المزيد ⋯</a>
+          </div>
+          <div class="map-place-extra">
+            <p id="map-selected-category"></p>
+            <p id="map-selected-description"></p>
+            <div id="map-selected-reviews"></div>
+          </div>
+        </article>
         <div id="map-route-panel" hidden>
           <p id="map-route-status" role="status"></p>
           <label id="map-route-options" hidden>اختر المسار<select id="map-route-choice"></select></label>
@@ -80,19 +91,14 @@
           <a id="map-google-directions" target="_blank" rel="noopener noreferrer">فتح في Google Maps</a>
           <button id="map-route-clear" type="button">مسح المسار</button>
         </div>
-        <article id="map-selected-card" hidden>
-          <div class="map-selected-heading">
-            <h3 id="map-selected-name"></h3>
-            <a id="map-selected-more" aria-label="المزيد عن الموقع">المزيد ⋯</a>
-          </div>
-          <p id="map-selected-category"></p>
-          <p id="map-selected-description"></p>
-          <div id="map-selected-reviews"></div>
-        </article>
-        <p id="atlas-location" role="status" hidden></p>
-        <p id="atlas-count" class="muted" aria-live="polite"></p>
-        <ul id="atlas-places"></ul>
-        <button id="atlas-more" type="button" hidden>عرض المزيد</button>
+        <div id="map-sheet-results">
+          <button id="map-viewport" type="button" aria-pressed="false">ضمن الخريطة</button>
+          <p id="atlas-data-status" class="muted" role="status"></p>
+          <p id="atlas-location" role="status" hidden></p>
+          <p id="atlas-count" class="muted" aria-live="polite"></p>
+          <ul id="atlas-places"></ul>
+          <button id="atlas-more" type="button" hidden>عرض المزيد</button>
+        </div>
       </div>
     </section>
   </div>
