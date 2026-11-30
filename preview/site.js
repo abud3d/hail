@@ -4,7 +4,50 @@ const pageSize = 24;
 const labels = {Point: 'نقطة', LineString: 'مسار'};
 const collator = new Intl.Collator('ar', {numeric: true});
 let places = [], page = 1, selected, fileRequest = 0;
+let initialized = false, loading = false, route = 'home';
+let placesById = new Map();
+const sections = {home:'home', atlas:'atlas', listing:'catalog', trails:'catalog', place:'detail'};
+const titles = {home:'دليل حائل الجغرافي', atlas:'خريطة حائل', listing:'أماكن حائل', trails:'مسارات حائل'};
 const atlasMap = createAtlas(showDetails);
+const terrainMap = createAtlas(() => {}, {prefix: 'terrain-', terrainLayer: true});
+
+function placeId(place) {
+  const key = JSON.stringify([place.search, place.type, place.coordinates]);
+  let first = 2166136261, second = 5381;
+  for (let i = 0; i < key.length; i++) {
+    const code = key.charCodeAt(i);
+    first = Math.imul(first ^ code, 16777619);
+    second = Math.imul(second, 33) ^ code;
+  }
+  return (first >>> 0).toString(36) + '-' + (second >>> 0).toString(36);
+}
+
+function navigate(hash) {
+  if (location.hash !== hash) history.pushState(null, '', hash);
+  renderRoute(true);
+}
+
+function renderRoute(scroll = false) {
+  const [name, id] = location.hash.slice(1).split('/');
+  route = Object.hasOwn(sections, name) ? name : 'home';
+  for (const section of new Set(Object.values(sections))) {
+    $(section).hidden = section !== sections[route];
+  }
+  for (const link of document.querySelectorAll('.mobile-nav a, .desktop-nav a')) {
+    if (link.hash === '#' + route) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  atlasMap.setVisible(route === 'atlas');
+  if (route !== 'place') terrainMap.setVisible(false);
+  document.title = titles[route] || 'تفاصيل المكان · دليل حائل';
+  if (route === 'listing' || route === 'trails' || route === 'atlas') {
+    $(route === 'atlas' ? 'atlas-filters' : 'catalog-filters').append($('filters'));
+    $('type-filter').hidden = route === 'trails';
+    render();
+  }
+  if (route === 'place') renderDetails(placesById.get(id), scroll);
+  if (scroll) window.scrollTo(0, 0);
+}
 
 function button(text, handler) {
   const node = document.createElement('button');
@@ -17,10 +60,26 @@ function button(text, handler) {
 function render() {
   const search = HailData.normalize($('search').value);
   const category = $('category').value;
-  const type = $('type').value;
+  const type = route === 'trails' ? 'LineString' : $('type').value;
   const rows = places.filter(place => (!search || place.search.includes(search)) &&
     (!category || place.categories.includes(category)) && (!type || type === place.type));
   atlasMap.setResults(rows);
+  if (route === 'atlas') {
+    const notice = $('atlas-data-status');
+    notice.replaceChildren();
+    if (!places.length) {
+      const link = document.createElement('a');
+      link.href = '#listing';
+      link.textContent = 'أدوات بيانات الأماكن';
+      notice.append(loading ? 'يجري تحميل الأماكن… ' : 'لا تتوفر بيانات الأماكن حاليًا. ', link);
+    }
+  }
+  if (route === 'atlas' || (route !== 'listing' && route !== 'trails')) return;
+  const trails = route === 'trails';
+  $('listing').textContent = trails ? 'مسارات حائل' : 'أماكن حائل';
+  $('catalog-intro').textContent = trails
+    ? 'تصفّح المسارات، واعرض شكلها وطولها التقريبي.'
+    : 'ابحث عن مكان بالاسم أو تصفّح الأماكن حسب القسم.';
   if ($('sort').value === 'desc') rows.reverse();
   const total = Math.max(1, Math.ceil(rows.length / pageSize));
   page = Math.min(page, total);
@@ -31,9 +90,15 @@ function render() {
     typeLabel.className = 'type';
     typeLabel.textContent = labels[place.type];
     const heading = document.createElement('h3');
-    heading.append(button(place.name, () => showDetails(place)));
+    const link = document.createElement('a');
+    link.href = '#place/' + place.id;
+    link.textContent = place.name;
+    heading.append(link);
     const categoryList = document.createElement('p');
     categoryList.textContent = place.categories.join(' · ');
+    if (trails) {
+      categoryList.append(document.createTextNode(' · ' + routeLength(place)));
+    }
     article.append(typeLabel, heading, categoryList, button('أظهر على الخريطة', () => focusPlace(place)));
     cards.append(article);
   }
@@ -48,33 +113,87 @@ function render() {
 function load(data) {
   places = data.places.map(place => ({...place, search: HailData.normalize(place.name)}))
     .sort((a, b) => collator.compare(a.name, b.name));
+  placesById = new Map();
+  for (const place of places) {
+    place.id = placeId(place);
+    const base = place.id;
+    for (let suffix = 2; placesById.has(place.id); suffix++) place.id = base + '-' + suffix;
+    placesById.set(place.id, place);
+  }
+  atlasMap.setResults(places);
   const categories = [...new Set(places.flatMap(place => place.categories))].sort(collator.compare);
   $('category').replaceChildren(new Option('جميع الأقسام', ''), ...categories.map(name => new Option(name, name)));
   $('search').value = '';
   $('type').value = '';
   $('export').disabled = !places.length;
   page = 1;
-  render();
+  renderRoute();
 }
 
 function showDetails(place) {
+  navigate('#place/' + place.id);
+}
+
+function routeLength(place) {
+  const rad = Math.PI / 180;
+  let km = 0;
+  for (let i = 1; i < place.coordinates.length; i++) {
+    const [lon, lat] = place.coordinates[i];
+    const [prevLon, prevLat] = place.coordinates[i - 1];
+    const h = Math.sin((lat - prevLat) * rad / 2) ** 2 +
+      Math.cos(lat * rad) * Math.cos(prevLat * rad) * Math.sin((lon - prevLon) * rad / 2) ** 2;
+    km += 12742 * Math.asin(Math.sqrt(Math.min(1, h)));
+  }
+  return `${km.toLocaleString('ar-SA', {maximumFractionDigits: 1})} كم تقريبًا`;
+}
+
+function renderDetails(place, focus) {
   selected = place;
+  $('detail-content').hidden = !place;
+  $('detail-message').hidden = Boolean(place);
+  if (!place) {
+    terrainMap.setVisible(false);
+    $('detail-name').textContent = 'تفاصيل المكان';
+    $('detail-back').href = '#listing';
+    $('detail-back').textContent = 'تصفّح الأماكن وأدوات البيانات';
+    $('detail-message').textContent = loading || !initialized ? 'يجري تحميل تفاصيل المكان…'
+      : 'لم يظهر المكان في البيانات الحالية. إذا كان من ملف محلي، افتح الملف من صفحة الأماكن.';
+    return;
+  }
+  const trail = place.type === 'LineString';
+  $('detail-back').href = trail ? '#trails' : '#listing';
+  $('detail-back').textContent = trail ? 'جميع المسارات' : 'جميع الأماكن';
+  document.title = place.name + ' · دليل حائل';
   $('detail-name').textContent = place.name;
   $('detail-category').textContent = `${labels[place.type]} · ${place.categories.join(' · ')}`;
   $('detail-description').textContent = place.description;
+  $('detail-description').hidden = !place.description;
+  $('detail-length').hidden = !trail;
+  $('detail-length').textContent = trail ? 'طول المسار: ' + routeLength(place) : '';
   const [lon, lat] = place.coordinates[0];
   $('detail-coordinates').textContent = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
   $('external-map').href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${lat},${lon}`);
-  $('map').hidden = true;
-  $('show-map').textContent = 'عرض الرسم الجغرافي';
-  $('detail').showModal();
+  if (focus) $('detail-name').focus({preventScroll: true});
+  setDetailView(true);
+}
+
+function setDetailView(terrain) {
+  if (!selected || route !== 'place') return;
+  $('terrain-panel').hidden = !terrain;
+  $('map').hidden = terrain;
+  $('show-terrain').setAttribute('aria-pressed', String(terrain));
+  $('show-map').setAttribute('aria-pressed', String(!terrain));
+  if (terrain) {
+    terrainMap.showTerrain(selected);
+    terrainMap.setVisible(true);
+  } else {
+    terrainMap.setVisible(false);
+    drawMap();
+  }
 }
 
 function drawMap() {
   const canvas = $('map');
-  canvas.hidden = !canvas.hidden;
-  $('show-map').textContent = canvas.hidden ? 'عرض الرسم الجغرافي' : 'إخفاء الرسم الجغرافي';
-  if (canvas.hidden) return;
   const ctx = canvas.getContext('2d');
   const {width, height} = canvas;
   ctx.clearRect(0, 0, width, height);
@@ -102,6 +221,8 @@ function drawMap() {
 }
 
 function showImport(data) {
+  initialized = true;
+  loading = false;
   load(data);
   const format = number => number.toLocaleString('ar-SA-u-nu-arab');
   $('status').textContent = `تم تحميل ${format(data.places.length)} سجلًا · دُمج ${format(data.merged)} · تعذرت قراءة ${format(data.skipped)}.`;
@@ -109,6 +230,8 @@ function showImport(data) {
 
 async function loadSource() {
   const request = ++fileRequest;
+  loading = true;
+  if (route === 'atlas') render();
   const button = $('load-source');
   button.disabled = true;
   $('status').textContent = 'يجري جلب بيانات حائل من الخريطة الأصلية…';
@@ -122,6 +245,9 @@ async function loadSource() {
     if (request === fileRequest) showImport(HailData.readKml(contents));
   } catch {
     if (request === fileRequest) {
+      loading = false;
+      initialized = true;
+      if (route === 'place' || route === 'atlas') renderRoute();
       $('status').textContent = 'تعذر جلب بيانات الخريطة. افتح أدوات البيانات لإعادة المحاولة أو لاختيار الملف من جهازك.';
       document.querySelector('.data-tools').open = true;
     }
@@ -131,31 +257,19 @@ async function loadSource() {
 }
 
 $('load-source').addEventListener('click', loadSource);
-$('open-atlas').addEventListener('click', () => {
-  setAtlasOpen($('atlas').hidden);
-});
-
-function setAtlasOpen(open) {
-  const atlas = $('atlas');
-  const button = $('open-atlas');
-  atlas.hidden = !open;
-  button.setAttribute('aria-expanded', String(!atlas.hidden));
-  button.textContent = atlas.hidden ? 'افتح الخريطة' : 'إخفاء الخريطة';
-  atlasMap.setVisible(!atlas.hidden);
-  if (atlas.hidden) return;
-  atlas.scrollIntoView({block: 'start'});
-}
-
 function focusPlace(place) {
-  if ($('atlas').hidden) setAtlasOpen(true);
+  $('search').value = '';
+  $('category').value = '';
+  $('type').value = '';
+  navigate('#atlas');
   atlasMap.focusPlace(place);
-  $('atlas-view').scrollIntoView({block: 'nearest'});
 }
 
 $('file').addEventListener('change', async () => {
   const file = $('file').files[0];
   if (!file) return;
   const request = ++fileRequest;
+  loading = false;
   $('status').textContent = 'تجري قراءة الملف محليًا…';
   try {
     if (file.size > HailData.maxSize) throw new Error('الحد الأقصى لحجم الملف 25 ميغابايت.');
@@ -184,25 +298,20 @@ for (const id of ['search', 'category', 'type', 'sort']) {
 }
 $('prev').addEventListener('click', () => { page--; render(); $('listing').scrollIntoView(); });
 $('next').addEventListener('click', () => { page++; render(); $('listing').scrollIntoView(); });
-$('close').addEventListener('click', () => $('detail').close());
-$('focus-map').addEventListener('click', () => {
-  $('detail').close();
-  focusPlace(selected);
-});
-$('show-map').addEventListener('click', drawMap);
+$('focus-map').addEventListener('click', () => focusPlace(selected));
+$('show-terrain').addEventListener('click', () => setDetailView(true));
+$('show-map').addEventListener('click', () => setDetailView(false));
 $('theme').addEventListener('click', () => {
   const root = document.documentElement;
   const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   root.dataset.theme = dark ? 'light' : 'dark';
 });
+window.addEventListener('hashchange', () => { page = 1; renderRoute(true); });
 load({places: []});
 if (/^https?:$/.test(location.protocol)) loadSource();
 else {
+  initialized = true;
+  if (route === 'place') renderRoute();
   $('status').textContent = 'افتح أدوات البيانات واختر ملف KML أو JSON من جهازك.';
   document.querySelector('.data-tools').open = true;
 }
-
-if (location.hash === '#atlas') setAtlasOpen(true);
-window.addEventListener('hashchange', () => {
-  if (location.hash === '#atlas' && $('atlas').hidden) setAtlasOpen(true);
-});

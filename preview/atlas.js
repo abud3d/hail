@@ -1,18 +1,19 @@
 'use strict';
 
-function createAtlas(openPlace) {
-  const view = document.getElementById('atlas-view');
-  const canvas = document.getElementById('atlas-points');
-  const tiles = document.getElementById('atlas-tiles');
+function createAtlas(openPlace, {prefix = '', terrainLayer = false} = {}) {
+  const element = id => document.getElementById(prefix + id);
+  const view = element('atlas-view');
+  const canvas = element('atlas-points');
+  const tiles = element('atlas-tiles');
   const ctx = canvas.getContext('2d');
   const size = 256;
   const images = new Map();
   let results = [], visible = false, zoom = 8, drag, hits = [];
-  const list = document.getElementById('atlas-places');
-  const more = document.getElementById('atlas-more');
-  const status = document.getElementById('atlas-location');
-  const locate = document.getElementById('locate-atlas');
-  const nearestButton = document.getElementById('nearest-atlas');
+  const list = element('atlas-places');
+  const more = element('atlas-more');
+  const status = element('atlas-location');
+  const locate = element('locate-atlas');
+  const nearestButton = element('nearest-atlas');
   const format = new Intl.NumberFormat('ar-SA', {maximumFractionDigits: 1});
   const listPage = 30;
   let position, nearest, selected, inView = [], shown = 0;
@@ -53,7 +54,11 @@ function createAtlas(openPlace) {
         if (!image) {
           image = new Image(size,size);
           image.alt = '';
-          image.src = `https://tile.openstreetmap.org/${zoom}/${(x%count+count)%count}/${y}.png`;
+          const host = terrainLayer ? 'tile.opentopomap.org' : 'tile.openstreetmap.org';
+          image.src = `https://${host}/${zoom}/${(x%count+count)%count}/${y}.png`;
+          if (terrainLayer) image.addEventListener('error', () => {
+            if (image.isConnected) element('tile-error').hidden = false;
+          });
           tiles.append(image);
           images.set(key,image);
         }
@@ -108,13 +113,14 @@ function createAtlas(openPlace) {
   }
 
   function updateList() {
+    if (!list) return;
     const current = hits.map(({place}) => place);
     if (current.length === inView.length && current.every((place, i) => place === inView[i]) &&
-        document.getElementById('atlas-count').textContent) return;
+        element('atlas-count').textContent) return;
     inView = current;
     shown = 0;
     list.replaceChildren();
-    document.getElementById('atlas-count').textContent = inView.length
+    element('atlas-count').textContent = inView.length
       ? `${format.format(inView.length)} ضمن النطاق الظاهر`
       : 'لا توجد نتائج ضمن النطاق الظاهر.';
     appendList();
@@ -249,7 +255,7 @@ function createAtlas(openPlace) {
   }
 
   function changeZoom(delta) {
-    zoom = Math.max(1,Math.min(19,zoom+delta));
+    zoom = Math.max(1,Math.min(terrainLayer ? 17 : 19,zoom+delta));
     draw();
   }
 
@@ -294,19 +300,25 @@ function createAtlas(openPlace) {
     else return;
     event.preventDefault();
   });
-  document.getElementById('fit-atlas').addEventListener('click',fit);
-  document.getElementById('zoom-in').addEventListener('click',() => changeZoom(1));
-  document.getElementById('zoom-out').addEventListener('click',() => changeZoom(-1));
+  element('fit-atlas')?.addEventListener('click',fit);
+  element('zoom-in').addEventListener('click',() => changeZoom(1));
+  element('zoom-out').addEventListener('click',() => changeZoom(-1));
   canvas.addEventListener('wheel', event => {
     event.preventDefault();
     if (event.deltaY) changeZoom(event.deltaY < 0 ? 1 : -1);
   }, {passive: false});
-  locate.addEventListener('click', locateUser);
-  nearestButton.addEventListener('click', () => { if (nearest) focusPlace(nearest); });
-  more.addEventListener('click', appendList);
+  locate?.addEventListener('click', locateUser);
+  nearestButton?.addEventListener('click', () => { if (nearest) focusPlace(nearest); });
+  more?.addEventListener('click', appendList);
   new ResizeObserver(() => draw()).observe(view);
   return {
     focusPlace,
+    showTerrain(place) {
+      element('tile-error').hidden = true;
+      results = [{place, points:place.coordinates.map(project)}];
+      selected = place;
+      fit();
+    },
     setVisible(value) {
       visible = value;
       if (visible && needsFit) fit();
