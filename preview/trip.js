@@ -8,11 +8,11 @@ const stopSource = 'https://www.google.com/maps/d/kml?mid=18fBeGiAoVbLTGNcJoXR2N
 const previousLocations = new Map();
 let stopCandidate, catalogRequest, searchVersion = 0;
 let ownPosition, liveView = false, pickingOrigin = false, manualOrigin = null;
-let pendingCreation, savingTrip = false;
-let connecting = false, presenceTimer, retryTimer, retryNow;
+let pendingCreation, savingTrip = false, savedParticipantName = false;
+let connecting = false, presenceTimer;
 let followWatch, followingRoute = false, ownHeading = 0, routeChoices = [], selectedRoute = 0;
 let invite = location.hash.slice(1);
-let account, trip, watch, sending, lastSent = 0, meetingMode = false;
+let account, trip, sharingTimer, sending, sharingGeneration = 0, locating = false, meetingMode = false;
 let routePoints = [], routedDestination, routeRequest = 0;
 const map = createAtlas({prefix: 'trip-', onMapPoint: selectPoint});
 map.setVisible(true);
@@ -193,7 +193,7 @@ function drawMap(stops, frame = false) {
     previousLocations.set(person.id, {point: current, heading});
     shapes.push({coordinates: [current], color: colors[index % colors.length], vehicle: true,
       heading: person.id === (account?.id || 'local') && ownPosition ? ownHeading : heading, name: person.name,
-      memberId: person.id, online: person.id === (account?.id || 'local') && (watch != null || followWatch != null) ||
+      memberId: person.id, online: person.id === (account?.id || 'local') && (sharingTimer != null || followWatch != null) ||
         hasRecentLocation(person)});
   });
   map.plot(shapes, frame);
@@ -233,7 +233,7 @@ function renderTrip(data, frame = false) {
     stopRouteFollow();
     el('trip-route').disabled = !target;
   }
-  if (!target && watch != null) void stopSharing();
+  if (!target && sharingTimer != null) void stopSharing();
   el('trip-title').textContent = data.title;
   el('trip-form').hidden = true;
   el('trip-join-link').hidden = true;
@@ -241,6 +241,12 @@ function renderTrip(data, frame = false) {
   el('trip-stops-panel').hidden = false;
   el('trip-members-panel').hidden = false;
   el('trip-owner').hidden = account?.role !== 'owner';
+  el('trip-edit-name').hidden = !account;
+  const member = data.members.find(person => person.id === account?.id);
+  if (account?.role === 'member' && member && /^مشارك [a-f0-9]{4}$/.test(member.name) &&
+      el('trip-name-form').hidden && !savedParticipantName) {
+    openNameForm(member.name, false);
+  }
   for (const id of ['trip-share', 'trip-copy', 'trip-whatsapp', 'trip-location']) el(id).hidden = !account;
   el('trip-meet-clear').hidden = !data.meeting;
   el('trip-meet').disabled = !target;
@@ -279,19 +285,6 @@ function renderTrip(data, frame = false) {
   }
 }
 
-function connectionStatus(message, retry = false, terminal = false) {
-  const waiting = !terminal && waitingForGuests();
-  el('trip-connect').dataset.state = waiting ? 'waiting' : retry ? 'retry' : '';
-  if (waiting) {
-    message = 'بانتظار انضمام المشاركين';
-    retry = false;
-  }
-  el('trip-connect').hidden = !message;
-  const text = el('trip-connect-status');
-  if (text.textContent !== message) text.textContent = message;
-  el('trip-connect-retry').hidden = !retry;
-}
-
 async function receiveEvents() {
   if (connecting || !account) return;
   connecting = true;
@@ -320,17 +313,13 @@ async function receiveEvents() {
             if (!event.startsWith('data: ')) continue;
             renderTrip(JSON.parse(event.slice(6)), !trip);
             clearTimeout(timeout);
-            connectionStatus('');
           }
         }
       } catch (error) {
         if ([401, 403, 404].includes(error.status)) {
-          if (watch != null) void stopSharing();
-          connectionStatus(error.message, false, true);
+          if (sharingTimer != null) void stopSharing();
+          status(error.message);
           return;
-        }
-        if (error.status === 503) {
-          connectionStatus(error.message + ' سنحاول مجددًا بعد ٣٠ ثانية.', true);
         }
       } finally {
         clearTimeout(timeout);
@@ -341,21 +330,10 @@ async function receiveEvents() {
         controller.abort();
       }
 
-      if (el('trip-connect').hidden || el('trip-connect-retry').hidden) {
-        connectionStatus('توقف تحديث مواقع المشاركين. ستتم إعادة الاتصال بعد ٣٠ ثانية.', true);
-      }
-      await new Promise(resolve => { retryNow = resolve; retryTimer = setTimeout(resolve, 30000); });
-      clearTimeout(retryTimer);
-      retryNow = null;
+      await new Promise(resolve => setTimeout(resolve, 30000));
     }
   } finally { connecting = false; }
 }
-
-el('trip-connect-retry').addEventListener('click', () => {
-  connectionStatus('يجري الاتصال بالمشاركين…');
-  if (retryNow) retryNow();
-  else void receiveEvents();
-});
 
 async function changeTrip(action, input) {
   try {
@@ -469,7 +447,7 @@ async function autoJoin() {
     const suffix = Array.from(crypto.getRandomValues(new Uint8Array(2)), n => n.toString(16).padStart(2, '0')).join('');
     const payload = await request('join', {invite, name: 'مشارك ' + suffix});
     enterTrip(payload, true);
-    status('انضممت إلى الرحلة. اختر «مشاركة موقعي» لتظهر سيارتك للمشاركين.');
+    el('trip-member-name').focus({preventScroll: true});
   } catch (error) {
     el('trip-form').hidden = false;
     status(error.message);
@@ -515,38 +493,83 @@ async function shareTrip(useSystemShare) {
 el('trip-share').addEventListener('click', () => shareTrip(true));
 el('trip-copy').addEventListener('click', () => shareTrip(false));
 
-async function stopSharing() {
-  if (watch != null) navigator.geolocation.clearWatch(watch);
-  watch = null;
-  if (followWatch == null) ownPosition = null;
+function openNameForm(currentName, focus = true) {
+  const input = el('trip-member-name');
+  el('trip-name-form').hidden = false;
+  input.value = /^مشارك [a-f0-9]{4}$/.test(currentName || '') ? '' : currentName || '';
+  if (focus) input.focus({preventScroll: true});
+}
+
+el('trip-edit-name').addEventListener('click', () => {
+  openNameForm(trip?.members.find(person => person.id === account?.id)?.name);
+});
+
+el('trip-name-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const name = el('trip-member-name').value.trim();
+  if (!name) return;
+  const button = event.currentTarget.querySelector('button');
+  button.disabled = true;
+  try {
+    await request('rename', {name}, undefined, AbortSignal.timeout(12000));
+    savedParticipantName = true;
+    const person = trip.members.find(person => person.id === account.id);
+    if (person) person.name = name;
+    el('trip-name-status').textContent = '';
+    el('trip-name-form').hidden = true;
+    renderTrip(trip);
+  } catch (error) { el('trip-name-status').textContent = error.message || 'تعذر حفظ الاسم.'; }
+  finally { button.disabled = false; }
+});
+
+function disableSharingTimer() {
+  clearInterval(sharingTimer);
+  sharingTimer = null;
+  sharingGeneration++;
+  locating = false;
   el('trip-location').textContent = 'مشاركة موقعي';
+}
+
+async function stopSharing() {
+  disableSharingTimer();
+  if (followWatch == null) ownPosition = null;
   el('trip-location').disabled = true;
   await sending;
   await changeTrip('stop', {});
   el('trip-location').disabled = !currentDestination();
 }
 
-el('trip-location').addEventListener('click', async () => {
-  if (watch != null) { await stopSharing(); return; }
-  if (!navigator.geolocation || !isSecureContext) { status('تحديد الموقع يحتاج اتصال HTTPS.'); return; }
-  el('trip-location').textContent = 'إيقاف مشاركة موقعي';
-  lastSent = 0;
-  watch = navigator.geolocation.watchPosition(({coords}) => {
-    if (watch == null) return;
+function refreshSharedLocation(generation) {
+  if (sharingTimer == null || locating || sending) return;
+  locating = true;
+  navigator.geolocation.getCurrentPosition(({coords}) => {
+    if (generation !== sharingGeneration) return;
+    locating = false;
     updateOwnPosition(coords);
     if (trip) drawMap(trip.stops);
-    if (sending || Date.now() - lastSent < 4000) return;
-    lastSent = Date.now();
-    sending = request('location', {point: [coords.longitude, coords.latitude]})
-      .catch(error => status(error.message)).finally(() => { sending = null; });
+    sending = request('location', {point: [coords.longitude, coords.latitude]}, undefined, AbortSignal.timeout(12000))
+      .catch(() => {}).finally(() => { sending = null; });
   }, error => {
-    status('تعذر تحديد موقعك.');
-    if (error.code === 1 && watch != null) {
-      navigator.geolocation.clearWatch(watch);
-      watch = null;
-      el('trip-location').textContent = 'مشاركة موقعي';
+    if (generation !== sharingGeneration) return;
+    locating = false;
+    if (error.code === 1) {
+      void stopSharing().then(() => status('إذن الموقع مرفوض. فعّله من إعدادات المتصفح لتشارك موقعك.'));
     }
-  }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 2000});
+  }, {enableHighAccuracy: true, timeout: 12000, maximumAge: 0});
+}
+
+el('trip-location').addEventListener('click', async () => {
+  if (sharingTimer != null) { await stopSharing(); return; }
+  if (!navigator.geolocation || !isSecureContext) { status('تحديد الموقع يحتاج اتصال HTTPS.'); return; }
+  const member = trip?.members.find(person => person.id === account?.id);
+  if (account?.role === 'member' && !savedParticipantName && /^مشارك [a-f0-9]{4}$/.test(member?.name || '')) {
+    openNameForm(member.name);
+    return;
+  }
+  el('trip-location').textContent = 'إيقاف مشاركة موقعي';
+  const generation = ++sharingGeneration;
+  sharingTimer = setInterval(() => refreshSharedLocation(generation), 30000);
+  refreshSharedLocation(generation);
 });
 
 el('trip-meet').addEventListener('click', () => setMeetingMode(!meetingMode));

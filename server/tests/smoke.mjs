@@ -55,6 +55,13 @@ const ownerStream = events(await call('stream', {credential: owner.credential}))
 const guestStream = events(await call('stream', {credential: guest.credential}));
 assert.equal((await ownerStream.next()).members.length, 2);
 assert.equal((await guestStream.next()).members.length, 2);
+await call('rename', {credential: guest.credential, data: {name: 'الاسم الجديد', id: owner.id}});
+for (const eventStream of [ownerStream, guestStream]) {
+  const members = (await eventStream.next()).members;
+  assert.equal(members[0].name, 'Coordinator');
+  assert.equal(members[1].name, 'الاسم الجديد');
+}
+
 if (process.env.HAIL_TEST_STREAM_CAP === '2') {
   await call('stream', {credential: guest.credential, expected: 503});
 }

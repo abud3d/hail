@@ -268,6 +268,9 @@ try {
         $updated = query($db, 'UPDATE trip_members SET location=?, located_at=? WHERE id=? AND (located_at IS NULL OR located_at<=?) AND EXISTS (SELECT 1 FROM trips WHERE id=trip_members.trip AND active<json_array_length(stops))',
             [encode($point), time(), $member['id'], time() - 3])->rowCount();
         if (!$updated) reply(['ok' => true]);
+    } elseif ($action === 'rename') {
+        $name = cleanText($input['name'] ?? null, 50);
+        query($db, 'UPDATE trip_members SET name=? WHERE id=?', [$name, $member['id']]);
     } elseif ($action === 'stop') {
         query($db, 'UPDATE trip_members SET location=NULL, located_at=NULL WHERE id=?', [$member['id']]);
     } elseif ($action === 'meeting' || $action === 'advance') {

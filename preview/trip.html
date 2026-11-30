@@ -6,10 +6,10 @@
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
   <title>الرحلة الجماعية · دليل حائل</title>
-  <link rel="stylesheet" href="./site.css?v=driver-sheet">
+  <link rel="stylesheet" href="./site.css?v=trip-member-name">
   <script defer src="./data.js"></script>
-  <script defer src="./atlas.js?v=driver-sheet"></script>
-  <script defer src="./trip.js?v=driver-sheet"></script>
+  <script defer src="./atlas.js?v=trip-member-name"></script>
+  <script defer src="./trip.js?v=trip-member-name"></script>
 </head>
 <body>
 <header><div class="wrap top"><a class="brand" href="./index.html#atlas">خريطة حائل</a></div></header>
@@ -45,6 +45,7 @@
       <button id="trip-share" type="button">مشاركة الدعوة</button>
       <button id="trip-copy" type="button">نسخ رابط المسار</button>
       <a id="trip-whatsapp" target="_blank" rel="noopener noreferrer">واتساب</a>
+      <button id="trip-edit-name" type="button" hidden>اسم المشارك</button>
       <button id="trip-location" type="button">مشاركة موقعي</button>
       <button id="trip-start" type="button">بدء</button>
       <button id="trip-route" type="button">احسب الطريق</button>
@@ -60,6 +61,11 @@
       <button id="trip-next" type="button">المحطة التالية</button>
     </div>
     </div>
+    <form id="trip-name-form" hidden>
+      <label>الاسم الذي يظهر فوق سهمك<input id="trip-member-name" maxlength="50" required autocomplete="nickname"></label>
+      <button type="submit">حفظ الاسم</button>
+      <p id="trip-name-status" role="status"></p>
+    </form>
     <p id="trip-destination"></p>
     <p id="trip-routing-status" role="status"></p>
     <div id="trip-start-location" class="tools" hidden>
@@ -73,10 +79,6 @@
   <div id="trip-save" class="trip-box" hidden>
     <span id="trip-save-status" role="status"></span>
     <button id="trip-save-retry" type="button" hidden>إعادة محاولة الحفظ</button>
-  </div>
-  <div id="trip-connect" hidden>
-    <span id="trip-connect-status" role="status"></span>
-    <button id="trip-connect-retry" type="button" hidden>إعادة الاتصال</button>
   </div>
   <div id="trip-atlas-view" class="map-view">
     <div class="map-driving-surface">
