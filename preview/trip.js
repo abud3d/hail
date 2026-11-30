@@ -8,6 +8,7 @@ const stopSource = 'https://www.google.com/maps/d/kml?mid=18fBeGiAoVbLTGNcJoXR2N
 const previousLocations = new Map();
 let stopCandidate, catalogRequest, searchVersion = 0;
 let ownPosition, liveView = false;
+let followWatch, followingRoute = false, ownHeading = 0, routeChoices = [], selectedRoute = 0;
 let invite = location.hash.slice(1);
 let account, trip, watch, sending, lastSent = 0, meetingMode = false;
 let routePoints = [], routedDestination, routeRequest = 0;
@@ -153,7 +154,10 @@ function renderDraft() {
 function drawMap(stops, frame = false) {
   const shapes = stops.map((stop, index) => ({coordinates: [stop.point], color: '#9a5515', label: format.format(index + 1)}));
   if (stops.length > 1) shapes.unshift({coordinates: stops.map(stop => stop.point), color: '#cc945a'});
-  if (routePoints.length > 1) shapes.push({coordinates: routePoints, color: '#2259da'});
+  routeChoices.forEach((path, index) => {
+    if (index !== selectedRoute) shapes.push({coordinates: path.geometry.coordinates, route: 'alternative'});
+  });
+  if (routePoints.length > 1) shapes.push({coordinates: routePoints, route: 'primary'});
   if (trip?.meeting) shapes.push({coordinates: [trip.meeting.point], color: '#1c1728'});
   if (stopCandidate && !trip) shapes.push({coordinates: [stopCandidate], color: '#2459d2'});
   trip?.members.forEach((person, index) => {
@@ -166,7 +170,8 @@ function drawMap(stops, frame = false) {
         current[1] - previous.point[1]);
     }
     previousLocations.set(person.id, {point: current, heading});
-    shapes.push({coordinates: [current], color: colors[index % colors.length], vehicle: true, heading});
+    shapes.push({coordinates: [current], color: colors[index % colors.length], vehicle: true,
+      heading: person.id === account?.id && ownPosition ? ownHeading : heading});
   });
   map.plot(shapes, frame);
 }
@@ -192,6 +197,9 @@ function renderTrip(data, frame = false) {
     routeRequest++;
     routedDestination = signature;
     routePoints = [];
+    routeChoices = [];
+    el('trip-route-options').hidden = true;
+    stopRouteFollow();
     el('trip-route').disabled = !target;
   }
   if (!target && watch != null) void stopSharing();
@@ -281,6 +289,7 @@ async function changeTrip(action, input) {
 
 function setLiveView(enabled) {
   liveView = enabled;
+  if (!enabled) { stopRouteFollow(); if (trip) drawMap(trip.stops, true); }
   document.body.toggleAttribute('data-trip-live', enabled);
   el('trip-start').hidden = enabled;
   el('trip-exit-live').hidden = !enabled;
@@ -336,7 +345,14 @@ el('trip-start').addEventListener('click', () => {
   setLiveView(true);
   el('trip-route').click();
 });
-el('trip-show-all').addEventListener('click', () => { if (trip) drawMap(trip.stops, true); });
+el('trip-show-all').addEventListener('click', () => {
+  followingRoute = false;
+  if (trip) drawMap(trip.stops, true);
+});
+el('trip-recenter').addEventListener('click', () => {
+  followingRoute = true;
+  if (ownPosition) map.follow(ownPosition, ownHeading, true);
+});
 el('trip-exit-live').addEventListener('click', () => setLiveView(false));
 el('trip-live-members').addEventListener('click', event => {
   const open = el('trip-members-panel').toggleAttribute('data-trip-open');
@@ -362,7 +378,7 @@ el('trip-copy').addEventListener('click', () => shareTrip(false));
 async function stopSharing() {
   if (watch != null) navigator.geolocation.clearWatch(watch);
   watch = null;
-  ownPosition = null;
+  if (followWatch == null) ownPosition = null;
   el('trip-location').textContent = 'مشاركة موقعي';
   el('trip-location').disabled = true;
   await sending;
@@ -377,7 +393,7 @@ el('trip-location').addEventListener('click', async () => {
   lastSent = 0;
   watch = navigator.geolocation.watchPosition(({coords}) => {
     if (watch == null) return;
-    ownPosition = [coords.longitude, coords.latitude];
+    updateOwnPosition(coords);
     if (trip) drawMap(trip.stops);
     if (sending || Date.now() - lastSent < 4000) return;
     lastSent = Date.now();
@@ -396,6 +412,49 @@ el('trip-location').addEventListener('click', async () => {
 el('trip-meet').addEventListener('click', () => setMeetingMode(!meetingMode));
 el('trip-meet-clear').addEventListener('click', () => changeTrip('meeting', {meeting: null}));
 el('trip-next').addEventListener('click', () => changeTrip('advance', {active: trip.active}));
+function stopRouteFollow() {
+  if (followWatch != null) navigator.geolocation.clearWatch(followWatch);
+  followWatch = null;
+  followingRoute = false;
+  el('trip-recenter').hidden = true;
+}
+
+function updateOwnPosition(coords) {
+  const point = [coords.longitude, coords.latitude];
+  const previous = ownPosition;
+  if (Number.isFinite(coords.heading)) ownHeading = coords.heading * Math.PI / 180;
+  else if (previous && Math.hypot(point[0] - previous[0], point[1] - previous[1]) > .00002) {
+    ownHeading = Math.atan2((point[0] - previous[0]) * Math.cos(point[1] * Math.PI / 180), point[1] - previous[1]);
+  }
+  ownPosition = point;
+}
+
+function startRouteFollow() {
+  if (!liveView || !ownPosition || followWatch != null) return;
+  followingRoute = true;
+  el('trip-recenter').hidden = false;
+  map.follow(ownPosition, ownHeading, true);
+  followWatch = navigator.geolocation.watchPosition(({coords}) => {
+    if (followWatch == null) return;
+    updateOwnPosition(coords);
+    if (followingRoute) map.follow(ownPosition, ownHeading);
+    drawMap(trip.stops);
+  }, () => {
+    el('trip-routing-status').textContent = 'تعذّر تحديث اتجاه السير حاليًا.';
+  }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 2000});
+}
+
+function applyRoute(index) {
+  const route = routeChoices[index];
+  if (!route) return;
+  selectedRoute = index;
+  routePoints = route.geometry.coordinates;
+  el('trip-routing-status').textContent = format.format(route.distance / 1000) + ' كم · ' +
+    format.format(Math.ceil(route.duration / 60)) + ' دقيقة تقريبًا';
+  drawMap(trip.stops, !followingRoute);
+}
+el('trip-route-choice').addEventListener('change', event => applyRoute(Number(event.currentTarget.value)));
+
 el('trip-route').addEventListener('click', async () => {
   const target = currentDestination();
   if (!target || !navigator.geolocation) return;
@@ -407,16 +466,25 @@ el('trip-route').addEventListener('click', async () => {
     const coords = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(
       result => resolve(result.coords), reject, {enableHighAccuracy: true, timeout: 12000}));
     if (requestId !== routeRequest) return;
-    ownPosition = [coords.longitude, coords.latitude];
+    updateOwnPosition(coords);
     const points = [[coords.longitude, coords.latitude], target.point].map(point => point.join(',')).join(';');
     const result = await fetch('https://routing.openstreetmap.de/routed-car/route/v1/driving/' + points +
-      '?overview=full&geometries=geojson', {referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(12000)});
-    const path = (await result.json()).routes?.[0];
-    if (!result.ok || !path?.geometry?.coordinates?.length) throw new Error('route');
+      '?overview=full&geometries=geojson&alternatives=true', {referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(12000)});
+    const data = await result.json();
+    if (!result.ok || data.code !== 'Ok') throw new Error('route');
     if (requestId !== routeRequest) return;
-    routePoints = path.geometry.coordinates;
-    message.textContent = format.format(path.distance / 1000) + ' كم · ' + format.format(Math.ceil(path.duration / 60)) + ' دقيقة تقريبًا';
-    drawMap(trip.stops, true);
+    routeChoices = (data.routes ?? []).filter(path => path.geometry?.coordinates?.length > 1);
+    if (!routeChoices.length) throw new Error('route');
+    const choice = el('trip-route-choice');
+    choice.replaceChildren(...routeChoices.map((path, index) => new Option(
+      `مسار ${format.format(index + 1)} · ${format.format(path.distance / 1000)} كم`, String(index))));
+    el('trip-route-options').hidden = routeChoices.length < 2;
+    const [start, next] = routeChoices[0].geometry.coordinates;
+    if (!Number.isFinite(coords.heading)) {
+      ownHeading = Math.atan2((next[0] - start[0]) * Math.cos(start[1] * Math.PI / 180), next[1] - start[1]);
+    }
+    applyRoute(0);
+    startRouteFollow();
     if (!liveView) el('trip-atlas-view').scrollIntoView({block: 'center'});
   } catch {
     if (requestId === routeRequest) message.textContent = 'تعذر حساب طريق السيارة إلى الوجهة.';

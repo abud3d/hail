@@ -23,8 +23,8 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   const listPage = 30;
   let position, selected, inView = [], shown = 0;
   let center = project([41.69, 27.52]);
-  let routePoints = [], routes = [], routeRequest = 0, savedView = '';
-  let savedMarkers = null, searchView, watchId, following = false, heading = 0;
+  let routePoints = [], routeAlternatives = [], routes = [], routeRequest = 0, savedView = '';
+  let savedMarkers = null, searchView, watchId, following = false, heading = 0, rotation = 0;
   const resultsFor = places => places.map(place => ({place, points: place.coordinates.map(project)}));
   if (!prefix) {
     try {
@@ -80,9 +80,13 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
       };
       [credit.textContent, credit.href] = credits[source];
     }
+    const c = Math.abs(Math.cos(rotation)), s = Math.abs(Math.sin(rotation));
+    const padX = Math.max(0, (width * c + height * s - width) / 2);
+    const padY = Math.max(0, (width * s + height * c - height) / 2);
+    tiles.style.transform = rotation ? `rotate(${rotation}rad)` : '';
     const used = new Set();
-    for (let y = Math.max(0, Math.floor(top/size)); y < count && y*size < top+height; y++) {
-      for (let x = Math.floor(left/size); x*size < left+width; x++) {
+    for (let y = Math.max(0, Math.floor((top - padY) / size)); y < count && y * size < top + height + padY; y++) {
+      for (let x = Math.floor((left - padX) / size); x * size < left + width + padX; x++) {
         const key = `${source}/${zoom}/${x}/${y}`;
         let image = images.get(key);
         if (!image) {
@@ -206,6 +210,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     navigator.geolocation.clearWatch(watchId);
     watchId = null;
     following = false;
+    rotation = 0;
     element('map-navigation').hidden = true;
     element('atlas').removeAttribute('data-navigating');
   }
@@ -214,37 +219,54 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     return Math.atan2(end[0] - start[0], start[1] - end[1]);
   }
 
-  function followVehicle() {
-    const point = project([position.longitude, position.latitude]);
-    const world = size * 2 ** zoom;
-    const offset = Math.min(view.clientWidth, view.clientHeight) * .19 / world;
-    center = [point[0] + Math.sin(heading) * offset, point[1] - Math.cos(heading) * offset];
+  function rotateVector(x, y, angle) {
+    const cosine = Math.cos(angle), sine = Math.sin(angle);
+    return [x * cosine - y * sine, x * sine + y * cosine];
   }
 
-  function drawVehicle(x, y, color = '#1757e6', direction = heading) {
+  function frameVehicle(point, bearing) {
+    rotation = -bearing;
+    const world = size * 2 ** zoom;
+    const offset = Math.min(view.clientWidth, view.clientHeight) * .18 / world;
+    center = [point[0] + Math.sin(bearing) * offset, point[1] - Math.cos(bearing) * offset];
+  }
+
+  function followVehicle() {
+    frameVehicle(project([position.longitude, position.latitude]), heading);
+  }
+
+  function drawVehicle(x, y, color = '#1460d9', direction = heading) {
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(direction);
-    ctx.shadowColor = '#15327877';
-    ctx.shadowBlur = 10;
+    ctx.rotate(direction + rotation);
     ctx.beginPath();
-    ctx.roundRect(-11, -17, 22, 34, 7);
+    ctx.moveTo(0, -18);
+    ctx.lineTo(13, 12);
+    ctx.lineTo(0, 6);
+    ctx.lineTo(-13, 12);
+    ctx.closePath();
+    ctx.lineJoin = 'round';
     ctx.fillStyle = color;
     ctx.fill();
-    ctx.shadowBlur = 0;
     ctx.lineWidth = 3;
     ctx.strokeStyle = '#fff';
     ctx.stroke();
-    ctx.fillStyle = '#b5dcff';
-    ctx.fillRect(-7, -9, 14, 6);
-    ctx.fillRect(-6, 7, 12, 4);
-    ctx.fillStyle = '#fff';
+    ctx.restore();
+  }
+
+  function strokeRoute(pixels, primary) {
+    if (pixels.length < 2) return;
+    ctx.save();
     ctx.beginPath();
-    ctx.moveTo(0, -28);
-    ctx.lineTo(6, -20);
-    ctx.lineTo(-6, -20);
-    ctx.closePath();
-    ctx.fill();
+    pixels.forEach(([x, y], index) => index ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = primary ? 12 : 8;
+    ctx.strokeStyle = '#fff';
+    ctx.stroke();
+    ctx.lineWidth = primary ? 8 : 5;
+    ctx.strokeStyle = primary ? '#1764e8' : '#92b7ed';
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -281,6 +303,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
 
   function showRouteOverview() {
     if (!routePoints.length) return;
+    rotation = 0;
     fit([project([position.longitude, position.latitude]), ...routePoints, project(selected.coordinates[0])]);
   }
 
@@ -288,6 +311,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     const route = routes[index];
     if (!route) return;
     routePoints = route.geometry.coordinates.map(project);
+    routeAlternatives = routes.filter(item => item !== route).map(item => item.geometry.coordinates.map(project));
     const message = element('map-route-status');
     message.textContent = `إلى ${selected.name} · ${formatDistance(route.distance)} · نحو ${format.format(Math.ceil(route.duration / 60))} دقيقة بالسيارة.`;
     if (route.snapped > 100) message.textContent += ` نهاية مسار الطريق تبعد ${formatDistance(route.snapped)} عن العلامة.`;
@@ -298,6 +322,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     stopNavigation();
     routeRequest++;
     routePoints = [];
+    routeAlternatives = [];
     routes = [];
     const start = element('map-route-start');
     if (start) start.hidden = true;
@@ -440,11 +465,17 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     canvas.height = height*scale;
     ctx.scale(scale,scale);
     drawTiles(width,height,left,top,count);
+    const pixel = ([x, y]) => {
+      if (!rotation) return [x * world - left, y * world - top];
+      const [dx, dy] = rotateVector((x - center[0]) * world, (y - center[1]) * world, rotation);
+      return [dx + width / 2, dy + height / 2];
+    };
     hits = [];
     const visibleResults = watchId == null ? savedMarkers ?? results : results.filter(item => item.place === selected);
     for (const {place,points} of visibleResults) {
-      const pixels = points.map(([x,y]) => [x*world-left,y*world-top]);
+      const pixels = points.map(pixel);
       if (!onScreen(pixels, width, height)) continue;
+      if (place.route) { strokeRoute(pixels, place.route === 'primary'); continue; }
       if (pixels.length === 1) {
         const [[x,y]] = pixels;
         if (place.vehicle) {
@@ -474,26 +505,10 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
       }
       hits.push({place,pixels});
     }
-    if (routePoints.length) {
-      ctx.beginPath();
-      routePoints.forEach(([x, y], i) => {
-        if (i) ctx.lineTo(x * world - left, y * world - top);
-        else ctx.moveTo(x * world - left, y * world - top);
-      });
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 9;
-      ctx.stroke();
-      ctx.strokeStyle = '#2459d2';
-      ctx.lineWidth = 5;
-      ctx.stroke();
-      ctx.lineJoin = 'miter';
-      ctx.lineCap = 'butt';
-    }
+    for (const alternative of routeAlternatives) strokeRoute(alternative.map(pixel), false);
+    strokeRoute(routePoints.map(pixel), true);
     if (position && !savedMarkers) {
-      const [x, y] = project([position.longitude, position.latitude]);
-      const pixelX = x * world - left, pixelY = y * world - top;
+      const [pixelX, pixelY] = pixel(project([position.longitude, position.latitude]));
       const radius = Math.min(Math.hypot(width, height) * 2,
         position.accuracy * world / (40075017 * Math.max(.08, Math.cos(position.latitude * Math.PI / 180))));
       ctx.beginPath();
@@ -515,6 +530,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   }
 
   function move(dx, dy, refreshList) {
+    [dx, dy] = rotateVector(dx, dy, -rotation);
     const world = size * 2 ** zoom;
     center = [Math.max(0,Math.min(1,center[0]-dx/world)),Math.max(0,Math.min(1,center[1]-dy/world))];
     draw(refreshList);
@@ -539,8 +555,9 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   function pinchGeometry() {
     const [a, b] = pointers.values();
     const {left, top} = canvas.getBoundingClientRect();
-    return {x: (a.x + b.x) / 2 - left - view.clientWidth / 2,
-      y: (a.y + b.y) / 2 - top - view.clientHeight / 2,
+    const [x, y] = rotateVector((a.x + b.x) / 2 - left - view.clientWidth / 2,
+      (a.y + b.y) / 2 - top - view.clientHeight / 2, -rotation);
+    return {x, y,
       span: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))};
   }
 
@@ -596,8 +613,10 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     if (nearest && list && watchId == null) focusPlace(nearest);
     else if (onMapPoint) {
       const world = size * 2 ** zoom;
-      const x = center[0] + (event.clientX - left - view.clientWidth / 2) / world;
-      const y = center[1] + (event.clientY - top - view.clientHeight / 2) / world;
+      const [dx, dy] = rotateVector(event.clientX - left - view.clientWidth / 2,
+        event.clientY - top - view.clientHeight / 2, -rotation);
+      const x = center[0] + dx / world;
+      const y = center[1] + dy / world;
       onMapPoint([Math.max(-180, Math.min(180, x * 360 - 180)),
         Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI]);
     }
@@ -662,10 +681,16 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     focusPlace,
     plot(places, frame = false) {
       results = resultsFor(places);
-      if (frame && results.length) fit();
+      if (frame && results.length) { rotation = 0; fit(); }
       else draw();
     },
+    follow(point, bearing, initial = false) {
+      if (initial) zoom = limitZoom(18);
+      frameVehicle(project(point), bearing);
+      draw(false);
+    },
     centerAt(point) {
+      rotation = 0;
       center = project(point);
       zoom = 15;
       draw();

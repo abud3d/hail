@@ -6,10 +6,10 @@
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
   <title>الرحلة الجماعية · دليل حائل</title>
-  <link rel="stylesheet" href="./site.css?v=trip-live-view">
+  <link rel="stylesheet" href="./site.css?v=trip-heading">
   <script defer src="./data.js"></script>
-  <script defer src="./atlas.js?v=trip-live-view"></script>
-  <script defer src="./trip.js?v=trip-live-view"></script>
+  <script defer src="./atlas.js?v=trip-heading"></script>
+  <script defer src="./trip.js?v=trip-heading"></script>
 </head>
 <body>
 <header><div class="wrap top"><a class="brand" href="./index.html#atlas">خريطة حائل</a></div></header>
@@ -44,6 +44,7 @@
       <button id="trip-location" type="button">مشاركة موقعي</button>
       <button id="trip-start" type="button">بدء</button>
       <button id="trip-route" type="button">احسب الطريق</button>
+      <button id="trip-recenter" type="button" hidden>اتجاه السير</button>
       <button id="trip-show-all" type="button" hidden>عرض الجميع</button>
       <button id="trip-live-members" type="button" aria-controls="trip-members-panel" aria-expanded="false" hidden>المشاركون</button>
       <button id="trip-exit-live" type="button" hidden>إغلاق ملء الشاشة</button>
@@ -56,6 +57,7 @@
     </div>
     <p id="trip-destination"></p>
     <p id="trip-routing-status" role="status"></p>
+    <label id="trip-route-options" hidden>المسارات المتاحة<select id="trip-route-choice"></select></label>
   </section>
   <div id="trip-atlas-view" class="map-view">
     <div id="trip-atlas-tiles" class="map-tiles" aria-hidden="true"></div>
