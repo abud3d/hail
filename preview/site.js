@@ -4,6 +4,7 @@ const pageSize = 24;
 const labels = {Point: 'نقطة', LineString: 'مسار'};
 const collator = new Intl.Collator('ar', {numeric: true});
 let places = [], page = 1, selected, fileRequest = 0;
+const atlasMap = createAtlas(showDetails);
 
 function button(text, handler) {
   const node = document.createElement('button');
@@ -19,6 +20,7 @@ function render() {
   const type = $('type').value;
   const rows = places.filter(place => (!search || place.search.includes(search)) &&
     (!category || place.categories.includes(category)) && (!type || type === place.type));
+  atlasMap.setResults(rows);
   if ($('sort').value === 'desc') rows.reverse();
   const total = Math.max(1, Math.ceil(rows.length / pageSize));
   page = Math.min(page, total);
@@ -135,14 +137,8 @@ $('open-atlas').addEventListener('click', () => {
   atlas.hidden = !atlas.hidden;
   button.setAttribute('aria-expanded', String(!atlas.hidden));
   button.textContent = atlas.hidden ? 'افتح الخريطة' : 'إخفاء الخريطة';
+  atlasMap.setVisible(!atlas.hidden);
   if (atlas.hidden) return;
-  if (!$('atlas-frame').firstChild) {
-    const iframe = document.createElement('iframe');
-    iframe.title = 'خريطة حائل التفاعلية من Google Maps';
-    iframe.referrerPolicy = 'no-referrer';
-    iframe.src = 'https://www.google.com/maps/d/embed?mid=18fBeGiAoVbLTGNcJoXR2NQUpuaInXepi';
-    $('atlas-frame').append(iframe);
-  }
   atlas.scrollIntoView({block: 'start'});
 });
 

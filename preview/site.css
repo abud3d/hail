@@ -55,7 +55,14 @@ footer { padding-block: 1.75rem; color: var(--muted); }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; }
 .section-head h2 { margin-block: .25rem; }
 #atlas { margin-block-end: 1.75rem; }
-#atlas iframe { display: block; width: 100%; height: clamp(21rem, 60vh, 42rem); border: 1px solid var(--line); border-radius: 1rem; margin-block-start: .65rem; }
 .data-tools[open] { flex: 1 0 100%; }
 .data-tools summary { cursor: pointer; color: var(--link); }
 .data-tools .tools { padding: .9rem; margin-block-start: .5rem; background: var(--panel); border: 1px solid var(--line); border-radius: .65rem; }
+#atlas-view { position: relative; overflow: hidden; height: clamp(23rem, 60vh, 42rem); border: 1px solid var(--line); border-radius: 1rem; margin-block-start: .65rem; background: #dfebe3; }
+#atlas-tiles, #atlas-points { position: absolute; inset: 0; width: 100%; height: 100%; }
+#atlas-tiles img { position: absolute; left: 0; top: 0; max-width: none; }
+#atlas-points { touch-action: none; cursor: grab; }
+#atlas-points:active { cursor: grabbing; }
+.atlas-controls { position: absolute; top: .65rem; right: .65rem; display: grid; gap: .3rem; }
+.atlas-controls button { min-width: 2.65rem; font-weight: 750; }
+.atlas-credit { position: absolute; bottom: 0; left: 0; background: var(--panel); padding: .16rem .35rem; font-size: .75rem; }
