@@ -88,14 +88,28 @@ function notify(string $directory, string $trip): void {
     }
 }
 
+function reserveStream(string $directory) {
+    $configured = getenv('HAIL_MAX_STREAMS');
+    $limit = $configured && ctype_digit($configured) ? max(1, min(64, (int)$configured)) : 2;
+    for ($slot = 0; $slot < $limit; $slot++) {
+        $lock = @fopen($directory . '/stream-slot-' . $slot . '.lock', 'c');
+        if (!$lock) continue;
+        if (flock($lock, LOCK_EX | LOCK_NB)) return $lock;
+        fclose($lock);
+    }
+    fail(503, 'وصل البث اللحظي إلى حد الاتصالات المتاحة. أعد الاتصال بعد قليل.');
+}
+
 function streamTrip(PDO $db, string $directory, array $member): never {
+    $slot = reserveStream($directory);
     $trip = $member['trip'];
     $path = $directory . '/' . substr($trip, 0, 32) . '-' . bin2hex(random_bytes(5)) . '.sock';
     $socket = @stream_socket_server('unix://./' . basename($path));
     if (!$socket) fail(503, 'تعذر فتح الاتصال اللحظي.');
     chmod($path, 0600);
-    register_shutdown_function(static function () use ($socket, $path): void {
+    register_shutdown_function(static function () use ($socket, $path, $slot): void {
         fclose($socket);
+        fclose($slot);
         if (is_file($path) || file_exists($path)) unlink($path);
     });
     header('Content-Type: text/event-stream');
@@ -107,7 +121,7 @@ function streamTrip(PDO $db, string $directory, array $member): never {
     // Send a single startup comment to pass through small proxy buffers.
     echo ':' . str_repeat(' ', 8192) . "\n\n";
     set_time_limit(0);
-    $until = min((int)$member['expires'], time() + 300);
+    $until = min((int)$member['expires'], time() + 90);
     do {
         try {
             echo 'data: ' . encode(snapshot($db, $trip)) . "\n\n";

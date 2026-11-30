@@ -388,7 +388,7 @@ el('trip-form').addEventListener('submit', async event => {
   submit.disabled = true;
   message.textContent = invite ? 'يجري الانضمام…' : 'يجري إنشاء الرحلة…';
   try {
-    const signal = AbortSignal.timeout(15000);
+    const signal = AbortSignal.timeout(20000);
     const payload = invite ? await request('join', {invite, name}, undefined, signal)
       : await request('create', {name, title, stops: draft}, undefined, signal);
     enterTrip(payload, Boolean(invite));
@@ -398,8 +398,9 @@ el('trip-form').addEventListener('submit', async event => {
       status('تم إنشاء الرحلة. اضغط «بدء» أو شارك رابطها.');
     }
   } catch (error) {
-    message.textContent = error.name === 'TimeoutError'
-      ? 'تأخر رد الخادم. أعد المحاولة بعد التحقق من الاتصال.' : error.message;
+    message.textContent = ['TimeoutError', 'AbortError', 'TypeError'].includes(error.name)
+      ? 'لم يصل رد خادم الرحلات. محطاتك ما زالت هنا. تحقّق من الاتصال ثم أعد المحاولة.'
+      : error.message;
   } finally { submit.disabled = false; }
 });
 

@@ -52,6 +52,9 @@ const ownerStream = events(await call('stream', {credential: owner.credential}))
 const guestStream = events(await call('stream', {credential: guest.credential}));
 assert.equal((await ownerStream.next()).members.length, 2);
 assert.equal((await guestStream.next()).members.length, 2);
+if (process.env.HAIL_TEST_STREAM_CAP === '2') {
+  await call('stream', {credential: guest.credential, expected: 503});
+}
 const meeting = {name: 'Meeting', point: [41.71, 27.53]};
 await call('meeting', {credential: guest.credential, data: {meeting}, expected: 403});
 await call('meeting', {credential: owner.credential, data: {meeting}});
