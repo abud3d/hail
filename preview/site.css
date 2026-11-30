@@ -223,3 +223,9 @@ body[data-page="atlas"] > :is(header, footer, .mobile-nav) { display: none; }
 }
 .map-search { clear: both; }
 #atlas-view .atlas-controls { inset-block-start: calc(var(--map-top) + 8rem); }
+
+.trip-stop-entry { display: flex; align-items: end; gap: .45rem; }
+.trip-stop-entry label { flex: 1; margin: 0; }
+#trip-add-stop, #trip-route { background: var(--hero); color: var(--hero-text); font-weight: 700; }
+#trip-add-stop { min-width: 2.8rem; }
+#trip-stop-results { margin-block: .35rem; padding-inline-start: 1rem; }

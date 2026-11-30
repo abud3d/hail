@@ -4,6 +4,10 @@ const el = id => document.getElementById(id);
 const colors = ['#1757e6', '#b23b18', '#7850b1', '#08795e', '#a42f72', '#7a6320', '#285963', '#4c1680'];
 const format = new Intl.NumberFormat('ar-SA', {maximumFractionDigits: 1});
 const draft = [];
+const stopSource = 'https://www.google.com/maps/d/kml?mid=18fBeGiAoVbLTGNcJoXR2NQUpuaInXepi&forcekml=1';
+const previousLocations = new Map();
+let stopCandidate, catalogRequest, searchVersion = 0;
+let ownPosition;
 let invite = location.hash.slice(1);
 let account, trip, watch, sending, lastSent = 0, meetingMode = false;
 let routePoints = [], routedDestination, routeRequest = 0;
@@ -54,18 +58,83 @@ function button(label, click) {
   return node;
 }
 
+function selectCandidate(point, label) {
+  searchVersion++;
+  el('trip-stop-results').hidden = true;
+  stopCandidate = point;
+  if (label) el('trip-stop-name').value = label;
+  el('trip-add-stop').disabled = draft.length >= 12;
+  el('trip-stop-status').textContent = 'تم تحديد الموقع. اضغط + لإضافة المحطة ' + format.format(draft.length + 1) + '.';
+  drawMap(draft);
+}
+
 function selectPoint(point) {
   if (!account && !invite) {
     if (draft.length >= 12) { status('الحد الأقصى ١٢ محطة.'); return; }
-    const name = el('trip-stop-name');
-    draft.push({point, name: name.value.trim() || 'المحطة ' + format.format(draft.length + 1)});
-    name.value = '';
-    renderDraft();
+    selectCandidate(point);
+    el('trip-add-stop').scrollIntoView({block: 'nearest'});
   } else if (meetingMode && account?.role === 'owner') {
     setMeetingMode(false);
     changeTrip('meeting', {meeting: {name: 'نقطة الالتقاء', point}});
   }
 }
+
+function loadCatalog() {
+  if (!catalogRequest) {
+    catalogRequest = fetch(stopSource, {credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000)})
+      .then(async response => {
+        if (!response.ok) throw new Error('catalog');
+        const file = await response.blob();
+        if (file.size > HailData.maxSize) throw new Error('catalog');
+        return HailData.readKml(await file.text()).places.map(place => ({
+          name: place.name, point: place.coordinates[0], search: HailData.normalize(place.name)
+        }));
+      }).catch(error => { catalogRequest = null; throw error; });
+  }
+  return catalogRequest;
+}
+
+el('trip-stop-name').addEventListener('input', async event => {
+  const query = HailData.normalize(event.currentTarget.value);
+  const version = ++searchVersion;
+  const results = el('trip-stop-results');
+  results.hidden = true;
+  if (query.length < 2 || draft.length >= 12) return;
+  if (!stopCandidate) el('trip-stop-status').textContent = 'يجري البحث عن أماكن…';
+  try {
+    const catalog = await loadCatalog();
+    if (version !== searchVersion) return;
+    const matches = catalog.filter(place => place.search.includes(query)).sort((a, b) =>
+      Number(b.search === query) - Number(a.search === query)).slice(0, 8);
+    results.replaceChildren(...matches.map(place => {
+      const row = document.createElement('li');
+      row.append(button(place.name, () => {
+        selectCandidate(place.point, place.name);
+        map.centerAt(place.point);
+      }));
+      return row;
+    }));
+    results.hidden = !matches.length;
+    if (!stopCandidate) el('trip-stop-status').textContent = matches.length ? 'اختر مكانًا من نتائج البحث.'
+      : 'لم يظهر المكان. يمكنك تحديده على الخريطة.';
+  } catch {
+    if (version === searchVersion && !stopCandidate) el('trip-stop-status').textContent =
+      'تعذّر تحميل البحث. يمكنك تحديد المحطة على الخريطة.';
+  }
+});
+
+el('trip-add-stop').addEventListener('click', () => {
+  if (!stopCandidate || draft.length >= 12 || account || invite) return;
+  const name = el('trip-stop-name');
+  draft.push({point: stopCandidate, name: name.value.trim() || 'المحطة ' + format.format(draft.length + 1)});
+  name.value = '';
+  stopCandidate = null;
+  searchVersion++;
+  el('trip-stop-status').textContent = 'أُضيفت المحطة ' + format.format(draft.length) + '.';
+  el('trip-stop-results').hidden = true;
+  renderDraft();
+  name.focus();
+});
 
 function renderDraft() {
   el('draft-stops').replaceChildren(...draft.map((stop, index) => {
@@ -74,6 +143,7 @@ function renderDraft() {
       button('حذف', () => { draft.splice(index, 1); renderDraft(); }));
     return item;
   }));
+  el('trip-add-stop').disabled = !stopCandidate || draft.length >= 12;
   el('trip-pick-stop').disabled = draft.length >= 12;
   el('trip-pick-stop').textContent = draft.length >= 12 ? 'اكتمل عدد المحطات'
     : 'حدد المحطة ' + format.format(draft.length + 1) + ' على الخريطة';
@@ -85,8 +155,18 @@ function drawMap(stops, frame = false) {
   if (stops.length > 1) shapes.unshift({coordinates: stops.map(stop => stop.point), color: '#cc945a'});
   if (routePoints.length > 1) shapes.push({coordinates: routePoints, color: '#2259da'});
   if (trip?.meeting) shapes.push({coordinates: [trip.meeting.point], color: '#1c1728'});
+  if (stopCandidate && !trip) shapes.push({coordinates: [stopCandidate], color: '#2459d2'});
   trip?.members.forEach((person, index) => {
-    if (person.location) shapes.push({coordinates: [person.location], color: colors[index % colors.length]});
+    const current = person.id === account?.id && ownPosition ? ownPosition : person.location;
+    if (!current) { previousLocations.delete(person.id); return; }
+    const previous = previousLocations.get(person.id);
+    let heading = previous?.heading ?? 0;
+    if (previous && Math.hypot(current[0] - previous.point[0], current[1] - previous.point[1]) > .00002) {
+      heading = Math.atan2((current[0] - previous.point[0]) * Math.cos(current[1] * Math.PI / 180),
+        current[1] - previous.point[1]);
+    }
+    previousLocations.set(person.id, {point: current, heading});
+    shapes.push({coordinates: [current], color: colors[index % colors.length], vehicle: true, heading});
   });
   map.plot(shapes, frame);
 }
@@ -215,19 +295,26 @@ el('trip-form').addEventListener('submit', async event => {
   finally { el('trip-submit').disabled = false; }
 });
 
-el('trip-share').addEventListener('click', async () => {
+async function shareTrip(useSystemShare) {
   const link = el('invite-link');
   link.value = location.href;
   el('invite-label').hidden = false;
   try {
+    if (useSystemShare && navigator.share) {
+      await navigator.share({title: trip.title, url: link.value});
+      return;
+    }
     await navigator.clipboard.writeText(link.value);
     status('نُسخ رابط الدعوة. تنتهي الرحلة بعد ٢٤ ساعة من إنشائها.');
-  } catch { link.select(); }
-});
+  } catch (error) { if (error.name !== 'AbortError') link.select(); }
+}
+el('trip-share').addEventListener('click', () => shareTrip(true));
+el('trip-copy').addEventListener('click', () => shareTrip(false));
 
 async function stopSharing() {
   if (watch != null) navigator.geolocation.clearWatch(watch);
   watch = null;
+  ownPosition = null;
   el('trip-location').textContent = 'مشاركة موقعي';
   el('trip-location').disabled = true;
   await sending;
@@ -241,7 +328,10 @@ el('trip-location').addEventListener('click', async () => {
   el('trip-location').textContent = 'إيقاف مشاركة موقعي';
   lastSent = 0;
   watch = navigator.geolocation.watchPosition(({coords}) => {
-    if (watch == null || sending || Date.now() - lastSent < 4000) return;
+    if (watch == null) return;
+    ownPosition = [coords.longitude, coords.latitude];
+    if (trip) drawMap(trip.stops);
+    if (sending || Date.now() - lastSent < 4000) return;
     lastSent = Date.now();
     sending = request('location', {point: [coords.longitude, coords.latitude]})
       .catch(error => status(error.message)).finally(() => { sending = null; });
@@ -269,6 +359,7 @@ el('trip-route').addEventListener('click', async () => {
     const coords = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(
       result => resolve(result.coords), reject, {enableHighAccuracy: true, timeout: 12000}));
     if (requestId !== routeRequest) return;
+    ownPosition = [coords.longitude, coords.latitude];
     const points = [[coords.longitude, coords.latitude], target.point].map(point => point.join(',')).join(';');
     const result = await fetch('https://routing.openstreetmap.de/routed-car/route/v1/driving/' + points +
       '?overview=full&geometries=geojson', {referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(12000)});
@@ -278,6 +369,7 @@ el('trip-route').addEventListener('click', async () => {
     routePoints = path.geometry.coordinates;
     message.textContent = format.format(path.distance / 1000) + ' كم · ' + format.format(Math.ceil(path.duration / 60)) + ' دقيقة تقريبًا';
     drawMap(trip.stops, true);
+    el('trip-atlas-view').scrollIntoView({block: 'center'});
   } catch {
     if (requestId === routeRequest) message.textContent = 'تعذر حساب طريق السيارة إلى الوجهة.';
   } finally {

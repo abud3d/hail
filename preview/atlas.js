@@ -221,15 +221,15 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     center = [point[0] + Math.sin(heading) * offset, point[1] - Math.cos(heading) * offset];
   }
 
-  function drawVehicle(x, y) {
+  function drawVehicle(x, y, color = '#1757e6', direction = heading) {
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(heading);
+    ctx.rotate(direction);
     ctx.shadowColor = '#15327877';
     ctx.shadowBlur = 10;
     ctx.beginPath();
     ctx.roundRect(-11, -17, 22, 34, 7);
-    ctx.fillStyle = '#1757e6';
+    ctx.fillStyle = color;
     ctx.fill();
     ctx.shadowBlur = 0;
     ctx.lineWidth = 3;
@@ -447,6 +447,10 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
       if (!onScreen(pixels, width, height)) continue;
       if (pixels.length === 1) {
         const [[x,y]] = pixels;
+        if (place.vehicle) {
+          drawVehicle(x, y, place.color, place.heading);
+          continue;
+        }
         ctx.beginPath();
         ctx.arc(x,y,place.label ? 12 : place.color || place === selected ? 8 : 5,0,Math.PI*2);
         ctx.fillStyle = place.color || (place === selected ? '#a74c18' : '#146655');
