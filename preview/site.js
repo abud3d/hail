@@ -578,6 +578,8 @@ $('map-note-form').addEventListener('submit', event => {
   renderNotes();
 });
 
+const linkedMapSearch = new URLSearchParams(location.search).get('map-search');
+if (linkedMapSearch && location.hash === '#atlas') $('map-search').value = linkedMapSearch.slice(0, 190);
 window.addEventListener('hashchange', () => { page = 1; renderRoute(true); });
 load({places: []});
 if (/^https?:$/.test(location.protocol)) loadSource();
