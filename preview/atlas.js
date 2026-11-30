@@ -1,6 +1,6 @@
 'use strict';
 
-function createAtlas(openPlace, {prefix = '', terrainLayer = false, isSaved, toggleSaved, nearbyPlaces, onSelect} = {}) {
+function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, nearbyPlaces, onSelect} = {}) {
   const element = id => document.getElementById(prefix + id);
   const view = element('atlas-view');
   const canvas = element('atlas-points');
@@ -144,7 +144,7 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false, isSaved, tog
       detail.type = 'button';
       detail.textContent = 'التفاصيل';
       detail.setAttribute('aria-label', 'تفاصيل ' + place.name);
-      detail.addEventListener('click', () => openPlace(place));
+      detail.addEventListener('click', () => focusPlace(place));
       const save = document.createElement('button');
       save.type = 'button';
       save.setAttribute('aria-label', 'حفظ ' + place.name);
@@ -179,6 +179,7 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false, isSaved, tog
     element('atlas-list-title').textContent = selected ? 'بالقرب من ' + selected.name
       : searching ? 'نتائج البحث' : 'الأماكن القريبة';
     element('map-clear-place').hidden = !selected;
+    element('map-place-directions').hidden = !selected;
     const reference = selected ? 'من المكان المحدد' : position ? 'من موقعك' : 'من مركز الخريطة';
     const message = current.length
       ? `${format.format(current.length)} نتيجة · المسافة ${reference}`
@@ -208,6 +209,7 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false, isSaved, tog
   function updateDirections() {
     if (!directions) return;
     directions.disabled = !selected;
+    if (!selected) onSelect?.(null);
     directions.title = selected ? 'الاتجاهات إلى ' + selected.name : 'حدد مكانًا لعرض الاتجاهات';
   }
 
@@ -216,7 +218,7 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false, isSaved, tog
     if (!destination) return;
     resetRoute();
     const request = routeRequest;
-    onSelect?.();
+    onSelect?.(selected);
     const panel = element('map-route-panel');
     const message = element('map-route-status');
     const [lon, lat] = destination.coordinates[0];
@@ -266,7 +268,7 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false, isSaved, tog
     center = project(place.coordinates[0]);
     zoom = 15;
     draw();
-    onSelect?.();
+    onSelect?.(selected);
   }
 
   function terrain(place) {
@@ -511,6 +513,7 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false, isSaved, tog
   }
 
   directions?.addEventListener('click', showRoute);
+  element('map-place-directions')?.addEventListener('click', showRoute);
   element('map-route-clear')?.addEventListener('click', () => { resetRoute(); draw(); });
   element('map-clear-place')?.addEventListener('click', clearSelection);
   more?.addEventListener('click', appendList);

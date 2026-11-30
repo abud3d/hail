@@ -17,8 +17,8 @@ const mapCategories = {
 };
 const savedPlaces = new Set(readLocalList('hail-saved').filter(item => typeof item === 'string'));
 const notes = readLocalList('hail-map-notes').filter(item => typeof item === 'string');
-const atlasMap = createAtlas(showDetails, {isSaved: id => savedPlaces.has(id), toggleSaved, nearbyPlaces: () => places, onSelect: () => { showMapTab('search'); setMapSheet(true); }});
-const terrainMap = createAtlas(() => {}, {prefix: 'terrain-', terrainLayer: true});
+const atlasMap = createAtlas({isSaved: id => savedPlaces.has(id), toggleSaved, nearbyPlaces: () => places, onSelect: renderSelectedCard});
+const terrainMap = createAtlas({prefix: 'terrain-', terrainLayer: true});
 
 function readLocalList(key) {
   try {
@@ -251,8 +251,76 @@ function load(data) {
   renderRoute();
 }
 
-function showDetails(place) {
-  navigate('#place/' + place.id);
+function renderSelectedCard(place) {
+  const card = $('map-selected-card');
+  card.hidden = !place;
+  if (!place) return;
+  showMapTab('search');
+  setMapSheet(true);
+  $('map-sheet-content').scrollTop = 0;
+  $('map-selected-name').textContent = place.name;
+  $('map-selected-category').textContent = place.categories.join(' · ');
+  const description = $('map-selected-description');
+  description.textContent = place.description.length > 180 ? place.description.slice(0, 180) + '…' : place.description;
+  description.hidden = !place.description;
+  $('map-selected-more').href = '#place/' + place.id;
+  renderReviews($('map-selected-reviews'), place);
+}
+
+function renderReviews(container, place, expanded = false) {
+  const key = 'hail-review-' + place.id;
+  const reviews = $('place-reviews-template').content.firstElementChild.cloneNode(true);
+  const ratingForm = reviews.querySelector('.place-rating-form');
+  const commentForm = reviews.querySelector('.place-comment-form');
+  const ratingInput = ratingForm.querySelector('select');
+  const commentInput = commentForm.querySelector('textarea');
+  const status = reviews.querySelector('[role="status"]');
+  const summary = reviews.querySelector('.review-summary');
+  const list = reviews.querySelector('.place-comments');
+  const count = new Intl.NumberFormat('ar-SA');
+  reviews.open = expanded;
+  function read() {
+    const [rating, ...comments] = readLocalList(key);
+    return {rating: Number.isInteger(rating) && rating >= 1 && rating <= 5 ? rating : 0,
+      comments: comments.filter(comment => typeof comment === 'string')};
+  }
+  function render() {
+    const {rating, comments} = read();
+    ratingInput.value = rating ? String(rating) : '';
+    summary.textContent = rating || comments.length
+      ? `· ${rating ? '★ ' + count.format(rating) + '/٥ · ' : ''}${count.format(comments.length)} تعليق` : '';
+    list.replaceChildren(...comments.map(comment => {
+      const item = document.createElement('li');
+      item.textContent = comment;
+      return item;
+    }));
+  }
+  ratingForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const rating = Number(ratingInput.value);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) return;
+    if (!writeLocalList(key, [rating, ...read().comments])) {
+      status.textContent = 'تعذر حفظ التقييم في هذا المتصفح.';
+      return;
+    }
+    status.textContent = 'حُفظ تقييمك.';
+    render();
+  });
+  commentForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const comment = commentInput.value.trim();
+    if (!comment || comment.length > 500) return;
+    const {rating, comments} = read();
+    if (!writeLocalList(key, [rating, comment, ...comments])) {
+      status.textContent = 'تعذر حفظ التعليق في هذا المتصفح.';
+      return;
+    }
+    commentInput.value = '';
+    status.textContent = 'حُفظ تعليقك.';
+    render();
+  });
+  render();
+  container.replaceChildren(reviews);
 }
 
 function routeLength(place) {
@@ -295,6 +363,7 @@ function renderDetails(place, focus) {
   $('detail-coordinates').textContent = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
   $('external-map').href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${lat},${lon}`);
   if (focus) $('detail-name').focus({preventScroll: true});
+  renderReviews($('detail-reviews'), place, true);
   setDetailView(true);
 }
 

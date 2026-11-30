@@ -178,3 +178,20 @@ body[data-page="atlas"] > :is(header, footer, .mobile-nav) { display: none; }
 @media (max-height: 34rem) {
   #atlas-view .atlas-controls { display: flex; align-items: center; }
 }
+
+.map-place-actions { display: flex; flex-wrap: wrap; gap: .35rem; margin-block-end: .45rem; }
+.map-place-actions button { font-size: .875rem; padding: .35rem .5rem; margin: 0; }
+#map-place-directions { background: var(--hero); color: var(--hero-text); }
+#map-selected-card, .place-reviews { padding: .55rem; border: 1px solid var(--line); border-radius: .65rem; margin-block: .45rem; }
+.map-selected-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .65rem; }
+.map-selected-heading h3 { overflow-wrap: anywhere; }
+#map-selected-more { flex: none; }
+.place-reviews summary { cursor: pointer; font-weight: 650; }
+.place-reviews p.muted { margin-block-start: .45rem; font-size: .875rem; }
+.place-reviews form { margin-block: .45rem; }
+.place-reviews form button { margin-block-start: .3rem; }
+.place-reviews textarea { font: inherit; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: .55rem; padding: .45rem; }
+.place-reviews .place-comments li { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 48rem) {
+  .atlas-list:has(#map-selected-card:not([hidden])) { max-height: 46dvh; }
+}
