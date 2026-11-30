@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 39d033de1e313313b8658d0f8b8323d859b84a19
+          ref: b8305a5071bc4924c65cce0d3506f1ae968980e1
           persist-credentials: false
       - name: Validate and stage preview
         run: |
