@@ -271,6 +271,23 @@ body[data-trip-live] #trip-members-panel:not([data-trip-open]) { display: none; 
 #trip-connect { background: var(--panel); color: var(--text); border: 1px solid var(--line); padding: .45rem; border-radius: .6rem; }
 #trip-connect button { margin-inline-start: .35rem; padding: .2rem .45rem; font-size: .875rem; }
 body[data-trip-live] #trip-connect { position: absolute; z-index: 4; inset-inline: .65rem; inset-block-end: 3rem; width: fit-content; max-width: calc(100% - 1.3rem); }
-body[data-trip-guiding] #trip-controls :is(.trip-toolbar, #invite-label, #trip-route-options) { display: none; }
+
 body[data-trip-guiding] #trip-controls { width: fit-content; max-width: calc(100% - 1.3rem); }
 body[data-trip-guiding] #trip-status { display: none; }
+
+#trip-menu { min-width: 2.6rem; font-size: 1.12rem; font-weight: 750; padding: .2rem .55rem; }
+body[data-trip-guiding] #trip-controls:has(#trip-tools:not([hidden])) {
+  width: min(28rem, calc(100% - 1.3rem));
+}
+
+.trip-presence {
+  position: absolute; pointer-events: none; z-index: 1; width: .72rem; height: .72rem;
+  transform: translate(8px, 5px); border-radius: 50%; border: 1px solid #fff;
+}
+.trip-presence-live { background: #20a76a; animation: trip-live-pulse 1.5s ease-out infinite; }
+.trip-presence-offline { background: #424b5a; color: #fff; text-align: center; line-height: .62rem; font-size: .75rem; }
+@keyframes trip-live-pulse {
+  0% { box-shadow: 0 0 0 0 #20a76abc; }
+  80%, 100% { box-shadow: 0 0 0 .45rem #20a76a00; }
+}
+@media (prefers-reduced-motion: reduce) { .trip-presence-live { animation: none; } }

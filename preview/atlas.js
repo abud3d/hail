@@ -8,6 +8,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   const ctx = canvas.getContext('2d');
   const size = 256;
   const images = new Map();
+  const presenceMarkers = new Map();
   let results = [], visible = false, zoom = terrainLayer ? 8 : 13, hits = [];
   const list = element('atlas-places');
   const more = element('atlas-more');
@@ -471,6 +472,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
       return [dx + width / 2, dy + height / 2];
     };
     hits = [];
+    const visiblePresence = new Set();
     const visibleResults = watchId == null ? savedMarkers ?? results : results.filter(item => item.place === selected);
     for (const {place,points} of visibleResults) {
       const pixels = points.map(pixel);
@@ -480,6 +482,33 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
         const [[x,y]] = pixels;
         if (place.vehicle) {
           drawVehicle(x, y, place.color, place.heading);
+          if (place.memberId) {
+            visiblePresence.add(place.memberId);
+            let badge = presenceMarkers.get(place.memberId);
+            if (!badge) {
+              badge = document.createElement('span');
+              badge.setAttribute('aria-hidden', 'true');
+              view.append(badge);
+              presenceMarkers.set(place.memberId, badge);
+            }
+            badge.className = place.online ? 'trip-presence trip-presence-live' : 'trip-presence trip-presence-offline';
+            badge.textContent = place.online ? '' : '×';
+            badge.style.left = `${x}px`;
+            badge.style.top = `${y}px`;
+          }
+          if (place.name) {
+            ctx.save();
+            ctx.font = '700 14px system-ui';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = '#fff';
+            ctx.fillStyle = '#18243b';
+            ctx.strokeText(place.name, x, y - 22, 130);
+            ctx.fillText(place.name, x, y - 22, 130);
+            ctx.restore();
+          }
           continue;
         }
         ctx.beginPath();
@@ -504,6 +533,9 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
         ctx.stroke();
       }
       hits.push({place,pixels});
+    }
+    for (const [id, badge] of presenceMarkers) {
+      if (!visiblePresence.has(id)) { badge.remove(); presenceMarkers.delete(id); }
     }
     for (const alternative of routeAlternatives) strokeRoute(alternative.map(pixel), false);
     strokeRoute(routePoints.map(pixel), true);
