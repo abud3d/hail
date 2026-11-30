@@ -6,10 +6,10 @@
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
   <title>الرحلة الجماعية · دليل حائل</title>
-  <link rel="stylesheet" href="./site.css?v=trip-presence-status">
+  <link rel="stylesheet" href="./site.css?v=trip-local-start">
   <script defer src="./data.js"></script>
-  <script defer src="./atlas.js?v=trip-presence-status"></script>
-  <script defer src="./trip.js?v=trip-presence-status"></script>
+  <script defer src="./atlas.js?v=trip-local-start"></script>
+  <script defer src="./trip.js?v=trip-local-start"></script>
 </head>
 <body>
 <header><div class="wrap top"><a class="brand" href="./index.html#atlas">خريطة حائل</a></div></header>
@@ -62,10 +62,18 @@
     </div>
     <p id="trip-destination"></p>
     <p id="trip-routing-status" role="status"></p>
+    <div id="trip-start-location" class="tools" hidden>
+      <button id="trip-request-location" type="button">سماح بتحديد موقعي</button>
+      <button id="trip-pick-origin" type="button" aria-pressed="false">حدد نقطة البدء على الخريطة</button>
+    </div>
     <button id="trip-guidance-start" type="button" hidden>ابدأ أو أعد المحاولة</button>
     <button id="trip-guidance-stop" type="button" hidden>إنهاء التوجيه</button>
     <label id="trip-route-options" hidden>المسارات المتاحة<select id="trip-route-choice"></select></label>
   </section>
+  <div id="trip-save" class="trip-box" hidden>
+    <span id="trip-save-status" role="status"></span>
+    <button id="trip-save-retry" type="button" hidden>إعادة محاولة الحفظ</button>
+  </div>
   <div id="trip-connect" hidden>
     <span id="trip-connect-status" role="status"></span>
     <button id="trip-connect-retry" type="button" hidden>إعادة الاتصال</button>
@@ -74,6 +82,11 @@
     <div id="trip-atlas-tiles" class="map-tiles" aria-hidden="true"></div>
     <canvas id="trip-atlas-points" class="interactive-map" tabindex="0" aria-label="خريطة الرحلة والمحطات والمشاركين"></canvas>
     <div class="atlas-controls">
+      <label class="map-layer"><span class="sr-only">طبقة الخريطة</span>
+        <select id="trip-map-layer"><option value="auto">تلقائي</option><option value="satellite">قمر صناعي</option><option value="terrain">تضاريس</option></select>
+      </label>
+      <button id="trip-map-locate" type="button" aria-label="تحديد موقعي الحالي" title="تحديد موقعي الحالي">◎</button>
+      <button id="trip-map-center" type="button" aria-label="توسيط الخريطة على السهم" title="توسيط الخريطة على السهم" hidden>⌖</button>
       <button id="trip-zoom-in" type="button" aria-label="تكبير">+</button>
       <button id="trip-zoom-out" type="button" aria-label="تصغير">−</button>
     </div>

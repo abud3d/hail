@@ -222,11 +222,23 @@ try {
         $id = $action === 'create' ? token() : ($input['invite'] ?? null);
         if (!isToken($id)) fail(404, 'رابط الدعوة غير صالح.');
         $role = $action === 'create' ? 'owner' : 'member';
-        $credential = token();
+        $creationKey = $role === 'owner' ? ($input['creation_key'] ?? null) : null;
+        if ($creationKey !== null && !isToken($creationKey)) fail(422, 'معرّف إنشاء الرحلة غير صالح.');
+        $credential = $creationKey ?? token();
         $memberId = bin2hex(random_bytes(12));
         $db->exec('BEGIN IMMEDIATE');
         try {
             if ($role === 'owner') {
+                if ($creationKey !== null) {
+                    $previous = query($db, 'SELECT id,trip FROM trip_members WHERE credential=? AND role=?',
+                        [hash('sha256', $creationKey), 'owner'])->fetch();
+                    if ($previous) {
+                        $existing = snapshot($db, $previous['trip']);
+                        $db->exec('COMMIT');
+                        reply(['invite' => $previous['trip'], 'credential' => $credential,
+                            'id' => $previous['id'], 'role' => 'owner', 'trip' => $existing], 201);
+                    }
+                }
                 $stops = $input['stops'] ?? null;
                 if (!is_array($stops) || !array_is_list($stops) || count($stops) < 2 || count($stops) > 12) {
                     fail(422, 'أضف محطتين إلى ١٢ محطة.');

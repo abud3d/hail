@@ -295,3 +295,12 @@ body[data-trip-guiding] #trip-controls:has(#trip-tools:not([hidden])) {
 #trip-connect[data-state="waiting"] {
   border-color: var(--line); color: var(--muted); padding: .3rem .55rem; font-size: .875rem;
 }
+
+#trip-start-location { flex-wrap: wrap; margin-block: .35rem; }
+#trip-start-location button, #trip-save button { font-size: .875rem; padding: .3rem .45rem; }
+#trip-map-layer { max-width: 8rem; }
+#trip-atlas-view .atlas-controls { justify-items: end; }
+body[data-trip-live] #trip-save {
+  position: absolute; z-index: 3; inset-inline-start: .65rem; inset-block-end: 5.6rem;
+  width: fit-content; max-width: calc(100% - 1.3rem); margin: 0;
+}

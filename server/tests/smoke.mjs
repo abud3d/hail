@@ -42,9 +42,12 @@ function events(response) {
 
 const place = 'qa' + Date.now().toString(36) + '-one';
 const stops = [{name: 'First', point: [41.69, 27.52]}, {name: 'Second', point: [41.73, 27.55]}];
-const {payload: owner} = await call('create', {
-  data: {name: 'Coordinator', title: 'Integration test', stops}, expected: 201
-});
+const creation = {name: 'Coordinator', title: 'Integration test', stops,
+  creation_key: Array.from(crypto.getRandomValues(new Uint8Array(32)), v => v.toString(16).padStart(2, '0')).join('')};
+const {payload: owner} = await call('create', {data: creation, expected: 201});
+const {payload: retried} = await call('create', {data: creation, expected: 201});
+assert.equal(retried.invite, owner.invite);
+assert.equal(retried.id, owner.id);
 const {payload: guest} = await call('join', {data: {name: 'Participant', invite: owner.invite}, expected: 201});
 assert.deepEqual(guest.trip.stops, stops);
 await call('stream', {expected: 401});

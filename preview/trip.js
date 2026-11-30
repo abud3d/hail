@@ -7,7 +7,8 @@ const draft = [];
 const stopSource = 'https://www.google.com/maps/d/kml?mid=18fBeGiAoVbLTGNcJoXR2NQUpuaInXepi&forcekml=1';
 const previousLocations = new Map();
 let stopCandidate, catalogRequest, searchVersion = 0;
-let ownPosition, liveView = false;
+let ownPosition, liveView = false, pickingOrigin = false, manualOrigin = null;
+let pendingCreation, savingTrip = false;
 let connecting = false, presenceTimer, retryTimer, retryNow;
 let followWatch, followingRoute = false, ownHeading = 0, routeChoices = [], selectedRoute = 0;
 let invite = location.hash.slice(1);
@@ -72,10 +73,18 @@ function selectCandidate(point, label) {
 }
 
 function selectPoint(point) {
-  if (!account && !invite) {
+  if (!trip && !account && !invite) {
     if (draft.length >= 12) { status('الحد الأقصى ١٢ محطة.'); return; }
     selectCandidate(point);
     el('trip-add-stop').scrollIntoView({block: 'nearest'});
+  } else if (pickingOrigin && trip) {
+    setOriginPicker(false);
+    stopRouteFollow();
+    manualOrigin = point;
+    ownPosition = point;
+    el('trip-map-center').hidden = false;
+    map.centerAt(point);
+    void calculateRoute(true, point);
   } else if (meetingMode && account?.role === 'owner') {
     setMeetingMode(false);
     changeTrip('meeting', {meeting: {name: 'نقطة الالتقاء', point}});
@@ -173,7 +182,7 @@ function drawMap(stops, frame = false) {
   if (trip?.meeting) shapes.push({coordinates: [trip.meeting.point], color: '#1c1728'});
   if (stopCandidate && !trip) shapes.push({coordinates: [stopCandidate], color: '#2459d2'});
   trip?.members.forEach((person, index) => {
-    const current = person.id === account?.id && ownPosition ? ownPosition : person.location;
+    const current = person.id === (account?.id || 'local') && ownPosition ? ownPosition : person.location;
     if (!current) { previousLocations.delete(person.id); return; }
     const previous = previousLocations.get(person.id);
     let heading = previous?.heading ?? 0;
@@ -183,8 +192,8 @@ function drawMap(stops, frame = false) {
     }
     previousLocations.set(person.id, {point: current, heading});
     shapes.push({coordinates: [current], color: colors[index % colors.length], vehicle: true,
-      heading: person.id === account?.id && ownPosition ? ownHeading : heading, name: person.name,
-      memberId: person.id, online: person.id === account?.id && (watch != null || followWatch != null) ||
+      heading: person.id === (account?.id || 'local') && ownPosition ? ownHeading : heading, name: person.name,
+      memberId: person.id, online: person.id === (account?.id || 'local') && (watch != null || followWatch != null) ||
         hasRecentLocation(person)});
   });
   map.plot(shapes, frame);
@@ -231,7 +240,8 @@ function renderTrip(data, frame = false) {
   el('trip-controls').hidden = false;
   el('trip-stops-panel').hidden = false;
   el('trip-members-panel').hidden = false;
-  el('trip-owner').hidden = account.role !== 'owner';
+  el('trip-owner').hidden = account?.role !== 'owner';
+  for (const id of ['trip-share', 'trip-copy', 'trip-whatsapp', 'trip-location']) el(id).hidden = !account;
   el('trip-meet-clear').hidden = !data.meeting;
   el('trip-meet').disabled = !target;
   el('trip-next').disabled = data.active >= data.stops.length;
@@ -381,10 +391,31 @@ function enterTrip(payload, enterLive = false) {
   history.replaceState(null, '', '#' + invite);
   try { sessionStorage.setItem('hail-trip-' + invite, JSON.stringify(account)); } catch {}
   status('');
-  renderTrip(snapshot, true);
+  renderTrip(snapshot, !trip);
   if (enterLive) setLiveView(true);
   void receiveEvents();
 }
+
+async function saveLocalTrip() {
+  if (!pendingCreation || savingTrip) return;
+  savingTrip = true;
+  el('trip-save').hidden = false;
+  el('trip-save-retry').hidden = true;
+  const message = el('trip-save-status');
+  message.textContent = 'يجري حفظ الرحلة للمشاركة…';
+  try {
+    const payload = await request('create', pendingCreation, undefined, AbortSignal.timeout(20000));
+    enterTrip(payload);
+    pendingCreation = null;
+    el('trip-save').hidden = true;
+    status('رابط الدعوة جاهز في قائمة ☰.');
+  } catch {
+    message.textContent = 'تعذّر حفظ الرحلة للمشاركة. يمكنك متابعة الملاحة على جهازك.';
+    el('trip-save-retry').hidden = false;
+  } finally { savingTrip = false; }
+}
+
+el('trip-save-retry').addEventListener('click', () => void saveLocalTrip());
 
 el('trip-form').addEventListener('submit', async event => {
   event.preventDefault();
@@ -407,18 +438,23 @@ el('trip-form').addEventListener('submit', async event => {
     message.textContent = 'لديك محطة محددة. اضغط + لإضافتها قبل إنشاء الرحلة.';
     return;
   }
+  if (!invite) {
+    const stops = draft.map(stop => ({name: stop.name, point: stop.point.map(value => Number(value.toFixed(6)))}));
+    const creation_key = Array.from(crypto.getRandomValues(new Uint8Array(32)), n => n.toString(16).padStart(2, '0')).join('');
+    pendingCreation = {name, title, stops, creation_key};
+    renderTrip({title, stops: pendingCreation.stops, active: 0, meeting: null,
+      members: [{id: 'local', name, role: 'owner', location: null}]}, true);
+    setLiveView(true);
+    void calculateRoute(true);
+    void saveLocalTrip();
+    return;
+  }
   submit.disabled = true;
   message.textContent = invite ? 'يجري الانضمام…' : 'يجري إنشاء الرحلة…';
   try {
     const signal = AbortSignal.timeout(20000);
-    const payload = invite ? await request('join', {invite, name}, undefined, signal)
-      : await request('create', {name, title, stops: draft}, undefined, signal);
-    enterTrip(payload, Boolean(invite));
-    if (account.role === 'owner') {
-      el('trip-controls').scrollIntoView({block: 'start'});
-      el('trip-start').focus({preventScroll: true});
-      status('تم إنشاء الرحلة. اضغط «بدء» أو شارك رابطها.');
-    }
+    const payload = await request('join', {invite, name}, undefined, signal);
+    enterTrip(payload, true);
   } catch (error) {
     message.textContent = ['TimeoutError', 'AbortError', 'TypeError'].includes(error.name)
       ? 'لم يصل رد خادم الرحلات. محطاتك ما زالت هنا. تحقّق من الاتصال ثم أعد المحاولة.'
@@ -534,10 +570,11 @@ function updateOwnPosition(coords) {
     ownHeading = Math.atan2((point[0] - previous[0]) * Math.cos(point[1] * Math.PI / 180), point[1] - previous[1]);
   }
   ownPosition = point;
+  el('trip-map-center').hidden = false;
 }
 
 function startRouteFollow() {
-  if (!liveView || !ownPosition || followWatch != null) return;
+  if (!liveView || !ownPosition || followWatch != null || manualOrigin) return;
   followingRoute = true;
   document.body.setAttribute('data-trip-guiding', '');
   el('trip-tools').hidden = true;
@@ -566,8 +603,8 @@ function applyRoute(index) {
   drawMap(trip.stops, !followingRoute);
 }
 el('trip-guidance-start').addEventListener('click', () => {
-  if (routePoints.length && ownPosition) startRouteFollow();
-  else void calculateRoute(true);
+  if (routePoints.length && ownPosition && !manualOrigin) startRouteFollow();
+  else void calculateRoute(true, manualOrigin);
 });
 el('trip-guidance-stop').addEventListener('click', () => {
   stopRouteFollow();
@@ -575,25 +612,60 @@ el('trip-guidance-stop').addEventListener('click', () => {
 });
 el('trip-route-choice').addEventListener('change', event => applyRoute(Number(event.currentTarget.value)));
 
-async function calculateRoute(startImmediately = false) {
+function setOriginPicker(enabled) {
+  pickingOrigin = enabled;
+  el('trip-pick-origin').setAttribute('aria-pressed', String(enabled));
+  if (enabled) {
+    el('trip-start-location').hidden = false;
+    el('trip-routing-status').textContent = 'اضغط على الخريطة لتحديد نقطة الانطلاق.';
+    el('trip-atlas-points').focus({preventScroll: true});
+  }
+}
+
+function requestGpsRoute() {
+  manualOrigin = null;
+  setOriginPicker(false);
+  void calculateRoute(true);
+}
+
+el('trip-request-location').addEventListener('click', requestGpsRoute);
+el('trip-map-locate').addEventListener('click', requestGpsRoute);
+el('trip-pick-origin').addEventListener('click', () => setOriginPicker(!pickingOrigin));
+el('trip-map-center').addEventListener('click', () => {
+  if (!ownPosition) { requestGpsRoute(); return; }
+  followingRoute = followWatch != null;
+  if (followingRoute) map.follow(ownPosition, ownHeading, true);
+  else map.centerAt(ownPosition);
+});
+
+async function calculateRoute(startImmediately = false, origin = manualOrigin) {
   const target = currentDestination();
   if (!target) return;
-  if (!navigator.geolocation || !isSecureContext) {
-    el('trip-routing-status').textContent = 'لبدء المسار، افتح الموقع عبر HTTPS وفعّل إذن الموقع.';
+  const locationActions = el('trip-start-location');
+  if (!origin && (!navigator.geolocation || !isSecureContext)) {
+    locationActions.hidden = false;
+    el('trip-routing-status').textContent = 'تحديد الموقع المباشر يحتاج HTTPS. يمكنك تحديد نقطة البدء على الخريطة.';
     return;
   }
   const requestId = ++routeRequest;
   el('trip-guidance-start').hidden = true;
   const message = el('trip-routing-status');
   el('trip-route').disabled = true;
-  message.textContent = 'يجري تحديد موقعك وحساب طريق السيارة عبر OpenStreetMap…';
+  locationActions.hidden = Boolean(origin);
+  message.textContent = origin ? 'يجري حساب الطريق من نقطة البدء المحددة…' : 'يجري طلب موقعك لتحديد نقطة الانطلاق…';
   let foundPosition = false;
   try {
-    const coords = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(
+    const coords = origin ? {longitude: origin[0], latitude: origin[1]} : await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(
       result => resolve(result.coords), reject, {enableHighAccuracy: true, timeout: 12000}));
     if (requestId !== routeRequest) return;
     foundPosition = true;
     updateOwnPosition(coords);
+    locationActions.hidden = true;
+    if (!origin) {
+      manualOrigin = null;
+      if (liveView) map.centerAt(ownPosition);
+    }
+    message.textContent = 'يجري حساب طريق السيارة…';
     const destinations = trip.meeting ? [target.point] : trip.stops.slice(trip.active).map(stop => stop.point);
     const points = [[coords.longitude, coords.latitude], ...destinations]
       .map(point => point.map(value => value.toFixed(6)).join(',')).join(';');
@@ -615,10 +687,15 @@ async function calculateRoute(startImmediately = false) {
     applyRoute(0);
     if (startImmediately && liveView) startRouteFollow();
     if (!liveView) el('trip-atlas-view').scrollIntoView({block: 'center'});
-  } catch {
-    if (requestId === routeRequest) message.textContent = foundPosition
-      ? 'تعذّر حساب طريق السيارة بين المحطات. تحقق من الاتصال ومن قرب المحطات إلى طرق معروفة.'
-      : 'تعذّر تحديد موقع الانطلاق. اسمح بالوصول إلى موقعك ثم أعد المحاولة.';
+  } catch (error) {
+    if (requestId === routeRequest) {
+      locationActions.hidden = false;
+      message.textContent = foundPosition
+        ? 'تعذّر حساب طريق السيارة بين المحطات. تحقق من الاتصال ومن قرب المحطات إلى طرق معروفة.'
+        : error.code === 1
+          ? 'إذن الموقع مرفوض. فعّله من إعدادات الموقع بجوار عنوان الصفحة أو حدد نقطة البدء على الخريطة.'
+          : 'لم يصل موقعك بعد. اضغط «سماح بتحديد موقعي» أو حدد نقطة البدء على الخريطة.';
+    }
   } finally {
     if (requestId === routeRequest) {
       el('trip-route').disabled = false;
