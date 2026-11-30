@@ -1,6 +1,6 @@
 'use strict';
 
-function createAtlas(openPlace, {prefix = '', terrainLayer = false} = {}) {
+function createAtlas(openPlace, {prefix = '', terrainLayer = false, isSaved, toggleSaved} = {}) {
   const element = id => document.getElementById(prefix + id);
   const view = element('atlas-view');
   const canvas = element('atlas-points');
@@ -13,10 +13,13 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false} = {}) {
   const more = element('atlas-more');
   const status = element('atlas-location');
   const locate = element('locate-atlas');
-  const nearestButton = element('nearest-atlas');
+  const directions = element('map-directions');
+  const credit = element('atlas-credit');
+  let layer = terrainLayer ? 'terrain' : 'auto';
+  let viewportOnly = false, searching = false, priority = new Map();
   const format = new Intl.NumberFormat('ar-SA', {maximumFractionDigits: 1});
   const listPage = 30;
-  let position, nearest, selected, inView = [], shown = 0;
+  let position, selected, inView = [], shown = 0;
   let center = project([41.7, 27.5]);
 
   function project([lon, lat]) {
@@ -24,7 +27,7 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false} = {}) {
     return [(lon + 180) / 360, (1 - Math.asinh(Math.tan(rad)) / Math.PI) / 2];
   }
 
-  let needsFit = true;
+  let needsFit = true, receivedPlaces = false;
 
   function fit() {
     if (!visible) { needsFit = true; return; }
@@ -46,16 +49,29 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false} = {}) {
   }
 
   function drawTiles(width, height, left, top, count) {
+    const source = layer === 'auto' ? (zoom <= 10 ? 'terrain' : 'street') : layer;
+    if (credit && credit.dataset.layer !== source) {
+      credit.dataset.layer = source;
+      const credits = {
+        street: ['© OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright'],
+        terrain: ['© OpenTopoMap · OpenStreetMap · SRTM', 'https://opentopomap.org/about'],
+        satellite: ['© Esri, Maxar, Earthstar Geographics, GIS User Community', 'https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9']
+      };
+      [credit.textContent, credit.href] = credits[source];
+    }
     const used = new Set();
     for (let y = Math.max(0, Math.floor(top/size)); y < count && y*size < top+height; y++) {
       for (let x = Math.floor(left/size); x*size < left+width; x++) {
-        const key = `${zoom}/${x}/${y}`;
+        const key = `${source}/${zoom}/${x}/${y}`;
         let image = images.get(key);
         if (!image) {
           image = new Image(size,size);
           image.alt = '';
-          const host = terrainLayer ? 'tile.opentopomap.org' : 'tile.openstreetmap.org';
-          image.src = `https://${host}/${zoom}/${(x%count+count)%count}/${y}.png`;
+          const column = (x % count + count) % count;
+          const url = source === 'satellite'
+            ? `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${zoom}/${y}/${column}`
+            : `https://tile.${source === 'terrain' ? 'opentopomap' : 'openstreetmap'}.org/${zoom}/${column}/${y}.png`;
+          image.src = url;
           if (terrainLayer) image.addEventListener('error', () => {
             if (image.isConnected) element('tile-error').hidden = false;
           });
@@ -94,18 +110,32 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false} = {}) {
   }
 
   function appendList() {
-    for (const place of inView.slice(shown, shown + listPage)) {
+    for (const {place, meters} of inView.slice(shown, shown + listPage)) {
       const item = document.createElement('li');
       const name = document.createElement('button');
+      name.className = 'map-result';
       name.type = 'button';
       name.textContent = place.name;
+      const distanceLabel = document.createElement('small');
+      distanceLabel.textContent = formatDistance(meters);
+      name.append(distanceLabel);
       name.addEventListener('click', () => focusPlace(place));
       const detail = document.createElement('button');
       detail.type = 'button';
       detail.textContent = 'التفاصيل';
       detail.setAttribute('aria-label', 'تفاصيل ' + place.name);
       detail.addEventListener('click', () => openPlace(place));
-      item.append(name, detail);
+      const save = document.createElement('button');
+      save.type = 'button';
+      save.setAttribute('aria-label', 'حفظ ' + place.name);
+      function showSaved() {
+        const saved = isSaved(place.id);
+        save.textContent = saved ? '★' : '☆';
+        save.setAttribute('aria-pressed', String(saved));
+      }
+      showSaved();
+      save.addEventListener('click', () => { toggleSaved(place); showSaved(); });
+      item.append(name, detail, save);
       list.append(item);
     }
     shown += listPage;
@@ -114,23 +144,50 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false} = {}) {
 
   function updateList() {
     if (!list) return;
-    const current = hits.map(({place}) => place);
-    if (current.length === inView.length && current.every((place, i) => place === inView[i]) &&
-        element('atlas-count').textContent) return;
+    const longitude = center[0] * 360 - 180;
+    const latitude = Math.atan(Math.sinh(Math.PI * (1 - 2 * center[1]))) * 180 / Math.PI;
+    const origin = position || {longitude, latitude};
+    const candidates = viewportOnly ? hits : results;
+    const current = candidates.map(({place}) => ({place, meters: metersTo(place, origin)}));
+    current.sort((a, b) => (priority.get(a.place) ?? 0) - (priority.get(b.place) ?? 0) || a.meters - b.meters);
+    const message = current.length
+      ? `${format.format(current.length)} نتيجة · المسافة ${position ? 'من موقعك' : 'من مركز الخريطة'}`
+      : 'لا توجد أماكن مطابقة.';
+    const count = element('atlas-count');
+    if (message === count.textContent && current.length === inView.length &&
+        current.every(({place, meters}, i) => place === inView[i].place &&
+          Math.round(meters / 20) === Math.round(inView[i].meters / 20))) return;
     inView = current;
     shown = 0;
     list.replaceChildren();
-    element('atlas-count').textContent = inView.length
-      ? `${format.format(inView.length)} ضمن النطاق الظاهر`
-      : 'لا توجد نتائج ضمن النطاق الظاهر.';
+    count.textContent = message;
     appendList();
+  }
+
+  function formatDistance(meters) {
+    return meters < 1000 ? `${format.format(Math.round(meters))} م` : `${format.format(meters / 1000)} كم`;
+  }
+
+  function updateDirections() {
+    if (!directions) return;
+    if (!selected) {
+      directions.removeAttribute('href');
+      directions.setAttribute('aria-disabled', 'true');
+      directions.title = 'حدد مكانًا لعرض الاتجاهات';
+      return;
+    }
+    const [lon, lat] = selected.coordinates[0];
+    directions.href = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(`${lat},${lon}`);
+    directions.removeAttribute('aria-disabled');
+    directions.title = 'الاتجاهات إلى ' + selected.name;
   }
 
   function focusPlace(place) {
     selected = place;
+    updateDirections();
     center = project(place.coordinates[0]);
     zoom = 15;
-    draw();
+    draw(viewportOnly);
   }
 
   function terrain(place) {
@@ -140,8 +197,7 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false} = {}) {
     return 'غير محدد في بيانات الدليل';
   }
 
-  function metersTo(place) {
-    const {longitude, latitude} = position;
+  function metersTo(place, {longitude, latitude}) {
     const meters = Math.PI * 6371008.8 / 180;
     const eastScale = Math.cos(latitude * Math.PI / 180) * meters;
     let previous, best = Infinity;
@@ -155,22 +211,14 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false} = {}) {
 
   function updateNearest() {
     if (!position) return;
-    nearest = null;
-    let best = Infinity;
+    const accuracy = format.format(Math.ceil(position.accuracy));
+    status.textContent = `دقة تحديد موقعك نحو ${accuracy} م.`;
+    let nearest, best = Infinity;
     for (const {place} of results) {
-      const meters = metersTo(place);
+      const meters = metersTo(place, position);
       if (meters < best) { nearest = place; best = meters; }
     }
-    const accuracy = format.format(Math.ceil(position.accuracy));
-    status.textContent = `دقة GPS نحو ${accuracy} م. `;
-    nearestButton.hidden = !nearest;
-    if (!nearest) {
-      status.textContent += 'لا توجد أماكن مطابقة في الدليل لحساب الأقرب.';
-      return;
-    }
-    const separation = best < 1000 ? `${format.format(Math.round(best))} م` : `${format.format(best / 1000)} كم`;
-    status.textContent += `أقرب نتيجة مطابقة تبعد نحو ${separation}. تصنيفها ${terrain(nearest)}.`;
-    nearestButton.textContent = 'أظهر الأقرب على الخريطة: ' + nearest.name;
+    if (nearest) status.textContent += ` أقرب نتيجة تبعد نحو ${formatDistance(best)}. تصنيفها ${terrain(nearest)}.`;
   }
 
   function locateUser() {
@@ -185,6 +233,7 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false} = {}) {
       locate.disabled = false;
       position = coords;
       selected = null;
+      updateDirections();
       center = project([coords.longitude, coords.latitude]);
       zoom = 15;
       updateNearest();
@@ -255,7 +304,7 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false} = {}) {
   }
 
   function changeZoom(delta) {
-    zoom = Math.max(1,Math.min(terrainLayer ? 17 : 19,zoom+delta));
+    zoom = Math.max(1,Math.min(layer === 'terrain' ? 17 : 19,zoom+delta));
     draw();
   }
 
@@ -290,7 +339,7 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false} = {}) {
         if (d < best) { nearest=place; best=d; }
       }
     }
-    if (nearest) openPlace(nearest);
+    if (nearest && list) focusPlace(nearest);
   });
   canvas.addEventListener('keydown', event => {
     const arrows = {ArrowLeft:[48,0],ArrowRight:[-48,0],ArrowUp:[0,48],ArrowDown:[0,-48]};
@@ -308,11 +357,24 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false} = {}) {
     if (event.deltaY) changeZoom(event.deltaY < 0 ? 1 : -1);
   }, {passive: false});
   locate?.addEventListener('click', locateUser);
-  nearestButton?.addEventListener('click', () => { if (nearest) focusPlace(nearest); });
+  element('map-layer')?.addEventListener('change', event => {
+    layer = event.target.value;
+    if (layer === 'terrain') zoom = Math.min(17, zoom);
+    draw(false);
+  });
+  element('map-viewport')?.addEventListener('click', event => {
+    viewportOnly = !viewportOnly;
+    event.currentTarget.setAttribute('aria-pressed', String(viewportOnly));
+    updateList();
+  });
   more?.addEventListener('click', appendList);
   new ResizeObserver(() => draw()).observe(view);
   return {
     focusPlace,
+    refreshSaved() {
+      inView = [];
+      updateList();
+    },
     showTerrain(place) {
       element('tile-error').hidden = true;
       results = [{place, points:place.coordinates.map(project)}];
@@ -324,11 +386,18 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false} = {}) {
       if (visible && needsFit) fit();
       else if (visible) draw();
     },
-    setResults(places) {
-      if (places.length === results.length && places.every((place, i) => results[i].place === place)) return;
-      const firstLoad = !results.length && !position;
+    setResults(places, matchPriority = new Map(), hasSearch = false) {
+      searching = hasSearch;
+      if (list) element('atlas-list-title').textContent = searching ? 'نتائج البحث' : 'الأماكن القريبة';
+      priority = matchPriority;
+      if (places.length === results.length && places.every((place, i) => results[i].place === place)) {
+        if (visible) updateList();
+        return;
+      }
+      const firstLoad = !receivedPlaces && places.length > 0 && !position;
+      receivedPlaces ||= places.length > 0;
       results = places.map(place => ({place,points:place.coordinates.map(project)}));
-      if (!places.includes(selected)) selected = null;
+      if (!places.includes(selected)) { selected = null; updateDirections(); }
       updateNearest();
       if (firstLoad) fit();
       else draw();

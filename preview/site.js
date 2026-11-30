@@ -8,8 +8,137 @@ let initialized = false, loading = false, route = 'home';
 let placesById = new Map();
 const sections = {home:'home', atlas:'atlas', listing:'catalog', trails:'catalog', place:'detail'};
 const titles = {home:'دليل حائل الجغرافي', atlas:'خريطة حائل', listing:'أماكن حائل', trails:'مسارات حائل'};
-const atlasMap = createAtlas(showDetails);
+let mapTab = 'search', mapCategory = '';
+const mapCategories = {
+  dunes: /^(?:ال)?(?:نفود|نفذ|نفد|كثيب|كثبان|رمال|رملي[هة])$/u,
+  valleys: /^(?:ال)?(?:شعيب|شعيبه|شعبان|شعاب|وادي|واد|اوديه|اودية)$/u,
+  mountains: /^(?:ال)?(?:جبل|جبال|قمه|قمة)$/u,
+  trails: /^(?:ال)?(?:مسار|مسارات)$/u
+};
+const savedPlaces = new Set(readLocalList('hail-saved').filter(item => typeof item === 'string'));
+const notes = readLocalList('hail-map-notes').filter(item => typeof item === 'string');
+const atlasMap = createAtlas(showDetails, {isSaved: id => savedPlaces.has(id), toggleSaved});
 const terrainMap = createAtlas(() => {}, {prefix: 'terrain-', terrainLayer: true});
+
+function readLocalList(key) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key));
+    return Array.isArray(value) ? value : [];
+  } catch { return []; }
+}
+
+function writeLocalList(key, values) {
+  try { localStorage.setItem(key, JSON.stringify(values)); return true; }
+  catch { return false; }
+}
+
+function toggleSaved(place) {
+  if (savedPlaces.has(place.id)) savedPlaces.delete(place.id);
+  else savedPlaces.add(place.id);
+  const persisted = writeLocalList('hail-saved', [...savedPlaces]);
+  if (!persisted) {
+    $('atlas-location').hidden = false;
+    $('atlas-location').textContent = 'التخزين في هذا المتصفح غير متاح. التغيير مؤقت.';
+  }
+}
+
+function renderSaved() {
+  const list = $('map-saved-places');
+  list.replaceChildren();
+  for (const id of savedPlaces) {
+    const place = placesById.get(id);
+    if (!place) continue;
+    const row = document.createElement('li');
+    const link = document.createElement('a');
+    link.href = '#place/' + id;
+    link.textContent = place.name;
+    row.append(link, ' ', button('إزالة', () => {
+      toggleSaved(place);
+      atlasMap.refreshSaved();
+      renderSaved();
+    }));
+    list.append(row);
+  }
+  $('map-saved-status').textContent = list.children.length ? 'محفوظة في هذا المتصفح.'
+    : savedPlaces.size ? 'الأماكن المحفوظة غير متاحة في البيانات المحمّلة حاليًا.'
+      : 'اضغط النجمة بجوار مكان لحفظه هنا.';
+}
+
+function renderNotes() {
+  $('map-notes').replaceChildren(...notes.map(note => {
+    const item = document.createElement('li');
+    item.textContent = note;
+    return item;
+  }));
+}
+
+function showMapTab(tab) {
+  mapTab = tab;
+  for (const item of ['search', 'saved', 'contribute', 'more']) {
+    $(`map-${item}-panel`).hidden = item !== tab;
+  }
+  for (const button of document.querySelectorAll('[data-map-tab]')) {
+    if (button.dataset.mapTab === tab) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
+  if (tab === 'saved') renderSaved();
+  if (tab === 'contribute') renderNotes();
+  atlasMap.setVisible(route === 'atlas' && tab === 'search');
+}
+
+function mapWords(value) {
+  return HailData.normalize(value).replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim().split(/\s+/u).filter(Boolean);
+}
+
+function similarWord(a, b) {
+  a = a.replace(/^ال/u, '').replace(/ة$/u, 'ه');
+  b = b.replace(/^ال/u, '').replace(/ة$/u, 'ه');
+  if (a === b || (a.length > 2 && b.startsWith(a))) return true;
+  if (Math.min(a.length, b.length) < 4 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, differences = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++differences > 1) return false;
+    if (a.length >= b.length) i++;
+    if (b.length >= a.length) j++;
+  }
+  return differences + a.length - i + b.length - j <= 1;
+}
+
+function matchesMapCategory(place, key) {
+  if (!key) return true;
+  if (key === 'trails') return place.type === 'LineString';
+  return place.mapWords.some(word => mapCategories[key].test(word));
+}
+
+function renderMapSearch() {
+  const query = mapWords($('map-search').value);
+  const category = Object.keys(mapCategories).find(key => mapCategories[key].test(query[0] || ''));
+  const terms = category ? query.slice(1) : query;
+  const exactName = query.join(' ');
+  const partialName = terms.join(' ');
+  const priority = new Map();
+  const rows = [];
+  for (const place of places) {
+    if (!matchesMapCategory(place, mapCategory) || !matchesMapCategory(place, category)) continue;
+    if (terms.length) {
+      const direct = place.search.includes(partialName);
+      if (!direct && !terms.every(term => place.mapWords.some(word => similarWord(term, word)))) continue;
+      priority.set(place, place.search === exactName ? 0 : direct ? 1 : 2);
+    }
+    rows.push(place);
+  }
+  atlasMap.setResults(rows, priority, Boolean(query.length || mapCategory));
+  const notice = $('atlas-data-status');
+  notice.replaceChildren();
+  if (!places.length) {
+    const link = document.createElement('a');
+    link.href = '#listing';
+    link.textContent = 'أدوات بيانات الأماكن';
+    notice.append(loading ? 'يجري تحميل الأماكن… ' : 'لا تتوفر بيانات الأماكن حاليًا. ', link);
+  }
+}
 
 function placeId(place) {
   const key = JSON.stringify([place.search, place.type, place.coordinates]);
@@ -29,6 +158,7 @@ function navigate(hash) {
 
 function renderRoute(scroll = false) {
   const [name, id] = location.hash.slice(1).split('/');
+  const previousRoute = route;
   route = Object.hasOwn(sections, name) ? name : 'home';
   for (const section of new Set(Object.values(sections))) {
     $(section).hidden = section !== sections[route];
@@ -37,14 +167,16 @@ function renderRoute(scroll = false) {
     if (link.hash === '#' + route) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  atlasMap.setVisible(route === 'atlas');
+  document.body.dataset.page = route;
+  if (route === 'atlas') showMapTab(previousRoute === 'atlas' ? mapTab : 'search');
+  else atlasMap.setVisible(false);
   if (route !== 'place') terrainMap.setVisible(false);
   document.title = titles[route] || 'تفاصيل المكان · دليل حائل';
-  if (route === 'listing' || route === 'trails' || route === 'atlas') {
-    $(route === 'atlas' ? 'atlas-filters' : 'catalog-filters').append($('filters'));
+  if (route === 'listing' || route === 'trails') {
     $('type-filter').hidden = route === 'trails';
     render();
   }
+  if (route === 'atlas') renderMapSearch();
   if (route === 'place') renderDetails(placesById.get(id), scroll);
   if (scroll) window.scrollTo(0, 0);
 }
@@ -63,18 +195,6 @@ function render() {
   const type = route === 'trails' ? 'LineString' : $('type').value;
   const rows = places.filter(place => (!search || place.search.includes(search)) &&
     (!category || place.categories.includes(category)) && (!type || type === place.type));
-  atlasMap.setResults(rows);
-  if (route === 'atlas') {
-    const notice = $('atlas-data-status');
-    notice.replaceChildren();
-    if (!places.length) {
-      const link = document.createElement('a');
-      link.href = '#listing';
-      link.textContent = 'أدوات بيانات الأماكن';
-      notice.append(loading ? 'يجري تحميل الأماكن… ' : 'لا تتوفر بيانات الأماكن حاليًا. ', link);
-    }
-  }
-  if (route === 'atlas' || (route !== 'listing' && route !== 'trails')) return;
   const trails = route === 'trails';
   $('listing').textContent = trails ? 'مسارات حائل' : 'أماكن حائل';
   $('catalog-intro').textContent = trails
@@ -115,6 +235,7 @@ function load(data) {
     .sort((a, b) => collator.compare(a.name, b.name));
   placesById = new Map();
   for (const place of places) {
+    place.mapWords = mapWords([place.name, ...place.categories].join(' '));
     place.id = placeId(place);
     const base = place.id;
     for (let suffix = 2; placesById.has(place.id); suffix++) place.id = base + '-' + suffix;
@@ -231,7 +352,7 @@ function showImport(data) {
 async function loadSource() {
   const request = ++fileRequest;
   loading = true;
-  if (route === 'atlas') render();
+  if (route === 'atlas') renderMapSearch();
   const button = $('load-source');
   button.disabled = true;
   $('status').textContent = 'يجري جلب بيانات حائل من الخريطة الأصلية…';
@@ -261,6 +382,9 @@ function focusPlace(place) {
   $('search').value = '';
   $('category').value = '';
   $('type').value = '';
+  $('map-search').value = '';
+  setMapCategory('');
+  mapTab = 'search';
   navigate('#atlas');
   atlasMap.focusPlace(place);
 }
@@ -285,7 +409,7 @@ $('file').addEventListener('change', async () => {
 });
 
 $('export').addEventListener('click', () => {
-  const data = places.map(({search, ...place}) => place);
+  const data = places.map(({search, id, mapWords, ...place}) => place);
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([JSON.stringify({format: HailData.format, places: data})], {type: 'application/json'}));
   link.download = 'hail-preview.json';
@@ -306,6 +430,40 @@ $('theme').addEventListener('click', () => {
   const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   root.dataset.theme = dark ? 'light' : 'dark';
 });
+function setMapCategory(value) {
+  mapCategory = value;
+  for (const chip of document.querySelectorAll('[data-map-category]')) {
+    chip.setAttribute('aria-pressed', String(chip.dataset.mapCategory === value));
+  }
+}
+
+$('map-search').addEventListener('input', () => renderMapSearch());
+for (const chip of document.querySelectorAll('[data-map-category]')) {
+  chip.addEventListener('click', () => {
+    const key = chip.dataset.mapCategory === mapCategory ? '' : chip.dataset.mapCategory;
+    const [word] = mapWords($('map-search').value);
+    if (Object.values(mapCategories).some(pattern => pattern.test(word || ''))) $('map-search').value = '';
+    setMapCategory(key);
+    renderMapSearch();
+  });
+}
+for (const item of document.querySelectorAll('[data-map-tab]')) {
+  item.addEventListener('click', () => showMapTab(item.dataset.mapTab));
+}
+$('map-note-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const note = $('map-note').value.trim();
+  if (!note) return;
+  if (!writeLocalList('hail-map-notes', [note, ...notes])) {
+    $('map-note-status').textContent = 'تعذر حفظ الملاحظة في هذا المتصفح.';
+    return;
+  }
+  notes.unshift(note);
+  $('map-note').value = '';
+  $('map-note-status').textContent = 'حُفظت الملاحظة على هذا الجهاز.';
+  renderNotes();
+});
+
 window.addEventListener('hashchange', () => { page = 1; renderRoute(true); });
 load({places: []});
 if (/^https?:$/.test(location.protocol)) loadSource();
