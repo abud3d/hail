@@ -83,7 +83,7 @@ function snapshot(PDO $db, string $id): array {
 
 function notify(string $directory, string $trip): void {
     foreach (glob($directory . '/' . substr($trip, 0, 32) . '-*.sock') ?: [] as $path) {
-        $socket = @stream_socket_client('unix://' . $path, $code, $message, .05);
+        $socket = @stream_socket_client('unix://./' . basename($path), $code, $message, .05);
         if ($socket) fclose($socket);
     }
 }
@@ -91,7 +91,7 @@ function notify(string $directory, string $trip): void {
 function streamTrip(PDO $db, string $directory, array $member): never {
     $trip = $member['trip'];
     $path = $directory . '/' . substr($trip, 0, 32) . '-' . bin2hex(random_bytes(5)) . '.sock';
-    $socket = @stream_socket_server('unix://' . $path);
+    $socket = @stream_socket_server('unix://./' . basename($path));
     if (!$socket) fail(503, 'تعذر فتح الاتصال اللحظي.');
     chmod($path, 0600);
     register_shutdown_function(static function () use ($socket, $path): void {
@@ -100,7 +100,12 @@ function streamTrip(PDO $db, string $directory, array $member): never {
     });
     header('Content-Type: text/event-stream');
     header('X-Accel-Buffering: no');
-    while (ob_get_level() > 0) ob_end_flush();
+    header('Cache-Control: private, no-store, no-transform');
+    header('X-LiteSpeed-Cache-Control: no-cache');
+    ini_set('zlib.output_compression', '0');
+    while (ob_get_level() > 0) ob_end_clean();
+    // Send a single startup comment to pass through small proxy buffers.
+    echo ':' . str_repeat(' ', 8192) . "\n\n";
     set_time_limit(0);
     $until = min((int)$member['expires'], time() + 300);
     do {
@@ -156,7 +161,8 @@ header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
 try {
     $state = getenv('HAIL_STATE_DIR');
-    if (!$state || !is_dir($state) || !is_writable($state)) fail(503, 'خدمة الرحلات غير مهيأة.');
+    $state = $state ? realpath($state) : false;
+    if (!$state || !is_dir($state) || !is_writable($state) || !chdir($state)) fail(503, 'خدمة الرحلات غير مهيأة.');
     umask(0077);
     $db = new PDO('sqlite:' . $state . '/hail.sqlite', options: [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);

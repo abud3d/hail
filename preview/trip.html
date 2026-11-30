@@ -6,10 +6,10 @@
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
   <title>الرحلة الجماعية · دليل حائل</title>
-  <link rel="stylesheet" href="./site.css?v=trip-start-fix">
+  <link rel="stylesheet" href="./site.css?v=trip-guidance">
   <script defer src="./data.js"></script>
-  <script defer src="./atlas.js?v=trip-start-fix"></script>
-  <script defer src="./trip.js?v=trip-start-fix"></script>
+  <script defer src="./atlas.js?v=trip-guidance"></script>
+  <script defer src="./trip.js?v=trip-guidance"></script>
 </head>
 <body>
 <header><div class="wrap top"><a class="brand" href="./index.html#atlas">خريطة حائل</a></div></header>
@@ -39,7 +39,7 @@
     <p id="trip-create-status" role="status"></p>
   </form>
   <section id="trip-controls" class="trip-box" hidden>
-    <div class="tools">
+    <div class="tools trip-toolbar" aria-label="أدوات الرحلة">
       <button id="trip-share" type="button">مشاركة الدعوة</button>
       <button id="trip-copy" type="button">نسخ رابط المسار</button>
       <a id="trip-whatsapp" target="_blank" rel="noopener noreferrer">واتساب</a>
@@ -52,15 +52,21 @@
       <button id="trip-exit-live" type="button" hidden>إغلاق ملء الشاشة</button>
     </div>
     <label id="invite-label" hidden>رابط الدعوة<input id="invite-link" readonly></label>
-    <div id="trip-owner" class="tools" hidden>
+    <div id="trip-owner" class="tools trip-toolbar" hidden>
       <button id="trip-meet" type="button" aria-pressed="false">حدد نقطة التقاء على الخريطة</button>
       <button id="trip-meet-clear" type="button" hidden>إلغاء نقطة الالتقاء</button>
       <button id="trip-next" type="button">المحطة التالية</button>
     </div>
     <p id="trip-destination"></p>
     <p id="trip-routing-status" role="status"></p>
+    <button id="trip-guidance-start" type="button" hidden>ابدأ التوجيه</button>
+    <button id="trip-guidance-stop" type="button" hidden>إنهاء التوجيه</button>
     <label id="trip-route-options" hidden>المسارات المتاحة<select id="trip-route-choice"></select></label>
   </section>
+  <div id="trip-connect" hidden>
+    <span id="trip-connect-status" role="status"></span>
+    <button id="trip-connect-retry" type="button" hidden>إعادة الاتصال</button>
+  </div>
   <div id="trip-atlas-view" class="map-view">
     <div id="trip-atlas-tiles" class="map-tiles" aria-hidden="true"></div>
     <canvas id="trip-atlas-points" class="interactive-map" tabindex="0" aria-label="خريطة الرحلة والمحطات والمشاركين"></canvas>

@@ -264,3 +264,13 @@ body[data-trip-live] #trip-members-panel {
   inset-block-end: calc(4.5rem + env(safe-area-inset-bottom)); max-height: 33dvh;
 }
 body[data-trip-live] #trip-members-panel:not([data-trip-open]) { display: none; }
+
+#trip-controls .trip-toolbar { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-inline: contain; padding: .2rem .1rem; }
+#trip-controls .trip-toolbar > * { flex: 0 0 auto; white-space: nowrap; }
+#trip-guidance-start { background: var(--hero); color: var(--hero-text); font-weight: 700; }
+#trip-connect { background: var(--panel); color: var(--text); border: 1px solid var(--line); padding: .45rem; border-radius: .6rem; }
+#trip-connect button { margin-inline-start: .35rem; padding: .2rem .45rem; font-size: .875rem; }
+body[data-trip-live] #trip-connect { position: absolute; z-index: 4; inset-inline: .65rem; inset-block-end: 3rem; width: fit-content; max-width: calc(100% - 1.3rem); }
+body[data-trip-guiding] #trip-controls :is(.trip-toolbar, #invite-label, #trip-route-options) { display: none; }
+body[data-trip-guiding] #trip-controls { width: fit-content; max-width: calc(100% - 1.3rem); }
+body[data-trip-guiding] #trip-status { display: none; }

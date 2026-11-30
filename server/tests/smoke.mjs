@@ -23,16 +23,18 @@ function events(response) {
   let buffer = '';
   return {
     async next() {
-      while (!buffer.includes('\n\n')) {
-        const {value, done} = await reader.read();
-        assert.equal(done, false, 'stream disconnected');
-        buffer += value;
+      while (true) {
+        while (!buffer.includes('\n\n')) {
+          const {value, done} = await reader.read();
+          assert.equal(done, false, 'stream disconnected');
+          buffer += value;
+        }
+        const end = buffer.indexOf('\n\n');
+        const event = buffer.slice(0, end);
+        buffer = buffer.slice(end + 2);
+        if (event.startsWith('data: ')) return JSON.parse(event.slice(6));
+        assert.ok(event.startsWith(':'), 'expected an SSE event or comment');
       }
-      const end = buffer.indexOf('\n\n');
-      const event = buffer.slice(0, end);
-      buffer = buffer.slice(end + 2);
-      assert.ok(event.startsWith('data: '));
-      return JSON.parse(event.slice(6));
     },
     close: () => reader.cancel()
   };

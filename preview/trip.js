@@ -8,6 +8,7 @@ const stopSource = 'https://www.google.com/maps/d/kml?mid=18fBeGiAoVbLTGNcJoXR2N
 const previousLocations = new Map();
 let stopCandidate, catalogRequest, searchVersion = 0;
 let ownPosition, liveView = false;
+let connecting = false;
 let followWatch, followingRoute = false, ownHeading = 0, routeChoices = [], selectedRoute = 0;
 let invite = location.hash.slice(1);
 let account, trip, watch, sending, lastSent = 0, meetingMode = false;
@@ -252,18 +253,31 @@ function renderTrip(data, frame = false) {
   drawMap(data.stops, frame);
 }
 
+function connectionStatus(message, retry = false) {
+  el('trip-connect').hidden = !message;
+  el('trip-connect-status').textContent = message;
+  el('trip-connect-retry').hidden = !retry;
+}
+
 async function receiveEvents() {
-  while (account) {
-    try {
-      const response = await request('stream');
-      if (!response.headers.get('content-type')?.startsWith('text/event-stream') || !response.body) {
-        const error = new Error('الاتصال اللحظي غير مهيأ على هذا الخادم.');
-        error.status = 503;
-        throw error;
-      }
-      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-      let pending = '';
+  if (connecting || !account) return;
+  connecting = true;
+  try {
+    let failures = 0;
+    while (account) {
+      const opened = Date.now();
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      let reader, received = false;
       try {
+        const response = await request('stream', undefined, account.credential, controller.signal);
+        if (!response.headers.get('content-type')?.startsWith('text/event-stream') || !response.body) {
+          const error = new Error('الخادم لا يرسل بث المواقع اللحظي.');
+          error.status = 503;
+          throw error;
+        }
+        reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+        let pending = '';
         while (true) {
           const {value, done} = await reader.read();
           if (done) break;
@@ -272,24 +286,48 @@ async function receiveEvents() {
           while ((boundary = pending.indexOf('\n\n')) >= 0) {
             const event = pending.slice(0, boundary);
             pending = pending.slice(boundary + 2);
-            if (event.startsWith('data: ')) {
-              renderTrip(JSON.parse(event.slice(6)), !trip);
-              if (el('trip-status').textContent === 'انقطع الاتصال. تجري استعادته…') status('');
-            }
+            if (!event.startsWith('data: ')) continue;
+            renderTrip(JSON.parse(event.slice(6)), !trip);
+            received = true;
+            clearTimeout(timeout);
+            connectionStatus('');
           }
         }
-      } finally { reader.releaseLock(); }
-    } catch (error) {
-      if ([401, 403, 404, 503].includes(error.status)) {
-        if (watch != null) void stopSharing();
-        status(error.message);
+      } catch (error) {
+        if ([401, 403, 404].includes(error.status)) {
+          if (watch != null) void stopSharing();
+          connectionStatus(error.message);
+          return;
+        }
+        if (error.status === 503) {
+          connectionStatus(error.message, true);
+          return;
+        }
+      } finally {
+        clearTimeout(timeout);
+        if (reader) {
+          await reader.cancel().catch(() => {});
+          reader.releaseLock();
+        }
+        controller.abort();
+      }
+
+      if (received && Date.now() - opened > 15000) failures = 0;
+      else failures++;
+      if (failures >= 3) {
+        connectionStatus('تعذّر بث مواقع المشاركين. يمكنك متابعة المسار وإعادة الاتصال عند الحاجة.', true);
         return;
       }
+      connectionStatus('يجري إعادة الاتصال بالمشاركين…');
+      await new Promise(resolve => setTimeout(resolve, 1000 * 2 ** failures));
     }
-    status('انقطع الاتصال. تجري استعادته…');
-    await new Promise(resolve => setTimeout(resolve, 2000));
-  }
+  } finally { connecting = false; }
 }
+
+el('trip-connect-retry').addEventListener('click', () => {
+  connectionStatus('يجري الاتصال بالمشاركين…');
+  void receiveEvents();
+});
 
 async function changeTrip(action, input) {
   try {
@@ -310,7 +348,7 @@ function setLiveView(enabled) {
   el('trip-live-members').setAttribute('aria-expanded', 'false');
   if (enabled && trip) {
     window.scrollTo(0, 0);
-    requestAnimationFrame(() => { if (liveView) drawMap(trip.stops, true); });
+    requestAnimationFrame(() => { if (liveView && !followingRoute) drawMap(trip.stops, true); });
   }
 }
 
@@ -455,6 +493,9 @@ function stopRouteFollow() {
   followWatch = null;
   followingRoute = false;
   el('trip-recenter').hidden = true;
+  el('trip-guidance-stop').hidden = true;
+  el('trip-guidance-start').hidden = !routePoints.length;
+  document.body.removeAttribute('data-trip-guiding');
 }
 
 function updateOwnPosition(coords) {
@@ -470,6 +511,9 @@ function updateOwnPosition(coords) {
 function startRouteFollow() {
   if (!liveView || !ownPosition || followWatch != null) return;
   followingRoute = true;
+  document.body.setAttribute('data-trip-guiding', '');
+  el('trip-guidance-start').hidden = true;
+  el('trip-guidance-stop').hidden = false;
   el('trip-recenter').hidden = false;
   map.follow(ownPosition, ownHeading, true);
   followWatch = navigator.geolocation.watchPosition(({coords}) => {
@@ -491,12 +535,22 @@ function applyRoute(index) {
     format.format(Math.ceil(route.duration / 60)) + ' دقيقة تقريبًا';
   drawMap(trip.stops, !followingRoute);
 }
+el('trip-guidance-start').addEventListener('click', () => {
+  if (!routePoints.length || !ownPosition) return;
+  if (!liveView) setLiveView(true);
+  startRouteFollow();
+});
+el('trip-guidance-stop').addEventListener('click', () => {
+  stopRouteFollow();
+  drawMap(trip.stops, true);
+});
 el('trip-route-choice').addEventListener('change', event => applyRoute(Number(event.currentTarget.value)));
 
 el('trip-route').addEventListener('click', async () => {
   const target = currentDestination();
   if (!target || !navigator.geolocation) return;
   const requestId = ++routeRequest;
+  el('trip-guidance-start').hidden = true;
   const message = el('trip-routing-status');
   el('trip-route').disabled = true;
   message.textContent = 'يجري تحديد موقعك وحساب طريق السيارة عبر OpenStreetMap…';
@@ -522,12 +576,16 @@ el('trip-route').addEventListener('click', async () => {
       ownHeading = Math.atan2((next[0] - start[0]) * Math.cos(start[1] * Math.PI / 180), next[1] - start[1]);
     }
     applyRoute(0);
-    startRouteFollow();
+    el('trip-guidance-start').hidden = false;
+    el('trip-guidance-start').focus({preventScroll: true});
     if (!liveView) el('trip-atlas-view').scrollIntoView({block: 'center'});
   } catch {
     if (requestId === routeRequest) message.textContent = 'تعذر حساب طريق السيارة إلى الوجهة.';
   } finally {
-    if (requestId === routeRequest) el('trip-route').disabled = false;
+    if (requestId === routeRequest) {
+      el('trip-route').disabled = false;
+      el('trip-guidance-start').hidden = !routePoints.length || followWatch != null;
+    }
   }
 });
 
