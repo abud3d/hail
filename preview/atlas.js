@@ -1,6 +1,6 @@
 'use strict';
 
-function createAtlas(openPlace, {prefix = '', terrainLayer = false, isSaved, toggleSaved} = {}) {
+function createAtlas(openPlace, {prefix = '', terrainLayer = false, isSaved, toggleSaved, nearbyPlaces, onSelect} = {}) {
   const element = id => document.getElementById(prefix + id);
   const view = element('atlas-view');
   const canvas = element('atlas-points');
@@ -8,11 +8,13 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false, isSaved, tog
   const ctx = canvas.getContext('2d');
   const size = 256;
   const images = new Map();
-  let results = [], visible = false, zoom = 8, drag, hits = [];
+  let results = [], visible = false, zoom = 8, hits = [];
   const list = element('atlas-places');
   const more = element('atlas-more');
   const status = element('atlas-location');
   const locate = element('locate-atlas');
+  const pointers = new Map();
+  let drag, pinch;
   const directions = element('map-directions');
   const credit = element('atlas-credit');
   let layer = terrainLayer ? 'terrain' : 'auto';
@@ -116,8 +118,9 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false, isSaved, tog
       name.className = 'map-result';
       name.type = 'button';
       name.textContent = place.name;
+      if (place === selected) name.setAttribute('aria-current', 'true');
       const distanceLabel = document.createElement('small');
-      distanceLabel.textContent = formatDistance(meters);
+      distanceLabel.textContent = place === selected ? 'المكان المحدد' : formatDistance(meters);
       name.append(distanceLabel);
       name.addEventListener('click', () => focusPlace(place));
       const detail = document.createElement('button');
@@ -146,12 +149,22 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false, isSaved, tog
     if (!list) return;
     const longitude = center[0] * 360 - 180;
     const latitude = Math.atan(Math.sinh(Math.PI * (1 - 2 * center[1]))) * 180 / Math.PI;
-    const origin = position || {longitude, latitude};
-    const candidates = viewportOnly ? hits : results;
-    const current = candidates.map(({place}) => ({place, meters: metersTo(place, origin)}));
-    current.sort((a, b) => (priority.get(a.place) ?? 0) - (priority.get(b.place) ?? 0) || a.meters - b.meters);
+    const [selectedLon, selectedLat] = selected?.coordinates[0] || [];
+    const origin = selected ? {longitude: selectedLon, latitude: selectedLat} : position || {longitude, latitude};
+    let candidates = viewportOnly ? hits.map(({place}) => place)
+      : selected ? nearbyPlaces() : results.map(({place}) => place);
+    if (selected && !candidates.includes(selected)) candidates = [selected, ...candidates];
+    const current = candidates.map(place => ({place, meters: metersTo(place, origin)}));
+    current.sort((a, b) => {
+      if (selected) return Number(b.place === selected) - Number(a.place === selected) || a.meters - b.meters;
+      return (priority.get(a.place) ?? 0) - (priority.get(b.place) ?? 0) || a.meters - b.meters;
+    });
+    element('atlas-list-title').textContent = selected ? 'بالقرب من ' + selected.name
+      : searching ? 'نتائج البحث' : 'الأماكن القريبة';
+    element('map-clear-place').hidden = !selected;
+    const reference = selected ? 'من المكان المحدد' : position ? 'من موقعك' : 'من مركز الخريطة';
     const message = current.length
-      ? `${format.format(current.length)} نتيجة · المسافة ${position ? 'من موقعك' : 'من مركز الخريطة'}`
+      ? `${format.format(current.length)} نتيجة · المسافة ${reference}`
       : 'لا توجد أماكن مطابقة.';
     const count = element('atlas-count');
     if (message === count.textContent && current.length === inView.length &&
@@ -184,10 +197,12 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false, isSaved, tog
 
   function focusPlace(place) {
     selected = place;
+    inView = [];
     updateDirections();
     center = project(place.coordinates[0]);
     zoom = 15;
-    draw(viewportOnly);
+    draw();
+    onSelect?.();
   }
 
   function terrain(place) {
@@ -303,8 +318,12 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false, isSaved, tog
     draw(refreshList);
   }
 
+  function limitZoom(level) {
+    return Math.max(1, Math.min(layer === 'terrain' ? 17 : 19, level));
+  }
+
   function changeZoom(delta) {
-    zoom = Math.max(1,Math.min(layer === 'terrain' ? 17 : 19,zoom+delta));
+    zoom = limitZoom(zoom + delta);
     draw();
   }
 
@@ -314,33 +333,68 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false, isSaved, tog
     return Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy);
   }
 
+  function pinchGeometry() {
+    const [a, b] = pointers.values();
+    const {left, top} = canvas.getBoundingClientRect();
+    return {x: (a.x + b.x) / 2 - left - view.clientWidth / 2,
+      y: (a.y + b.y) / 2 - top - view.clientHeight / 2,
+      span: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))};
+  }
+
   canvas.addEventListener('pointerdown', event => {
-    if (event.button !== 0) return;
-    drag = {x:event.clientX,y:event.clientY,moved:false};
+    if (event.button !== 0 || pointers.size >= 2) return;
+    const point = {x: event.clientX, y: event.clientY};
+    pointers.set(event.pointerId, point);
     canvas.setPointerCapture(event.pointerId);
+    if (pointers.size === 1) {
+      drag = {...point, moved: false};
+    } else {
+      const {x, y, span} = pinchGeometry();
+      const world = size * 2 ** zoom;
+      pinch = {zoom, span, anchor: [center[0] + x / world, center[1] + y / world]};
+      drag = null;
+    }
   });
   canvas.addEventListener('pointermove', event => {
+    if (!pointers.has(event.pointerId)) return;
+    const point = {x: event.clientX, y: event.clientY};
+    pointers.set(event.pointerId, point);
+    if (pinch) {
+      const {x, y, span} = pinchGeometry();
+      zoom = limitZoom(pinch.zoom + Math.round(Math.log2(span / pinch.span)));
+      const world = size * 2 ** zoom;
+      center = [Math.max(0, Math.min(1, pinch.anchor[0] - x / world)),
+        Math.max(0, Math.min(1, pinch.anchor[1] - y / world))];
+      draw(false);
+      return;
+    }
     if (!drag) return;
-    const dx=event.clientX-drag.x, dy=event.clientY-drag.y;
-    if (!drag.moved && Math.hypot(dx,dy)<4) return;
-    drag = {x:event.clientX,y:event.clientY,moved:true};
-    move(dx,dy,false);
+    const dx = point.x - drag.x, dy = point.y - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    drag = {...point, moved: true};
+    move(dx, dy, false);
   });
-  canvas.addEventListener('pointercancel', () => { drag = null; updateList(); });
-  canvas.addEventListener('pointerup', event => {
-    const click = drag && !drag.moved;
-    drag = null;
+
+  function finishPointer(event) {
+    if (!pointers.delete(event.pointerId)) return;
+    const click = event.type === 'pointerup' && drag && !drag.moved;
+    pinch = null;
+    const remaining = pointers.values().next().value;
+    drag = remaining ? {...remaining, moved: true} : null;
     if (!click) { updateList(); return; }
-    const {left,top} = canvas.getBoundingClientRect();
-    let nearest, best = 10;
-    for (const {place,pixels} of hits) {
-      for (let i=0;i<pixels.length;i++) {
-        const d = distance(event.clientX-left,event.clientY-top,pixels[i],pixels[i+1] ?? pixels[i]);
-        if (d < best) { nearest=place; best=d; }
+    const {left, top} = canvas.getBoundingClientRect();
+    let nearest, best = 13;
+    for (const {place, pixels} of hits) {
+      for (let i = 0; i < pixels.length; i++) {
+        const d = distance(event.clientX - left, event.clientY - top, pixels[i], pixels[i + 1] ?? pixels[i]);
+        if (d < best) { nearest = place; best = d; }
       }
     }
     if (nearest && list) focusPlace(nearest);
-  });
+  }
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    canvas.addEventListener(type, finishPointer);
+  }
   canvas.addEventListener('keydown', event => {
     const arrows = {ArrowLeft:[48,0],ArrowRight:[-48,0],ArrowUp:[0,48],ArrowDown:[0,-48]};
     if (arrows[event.key]) move(...arrows[event.key]);
@@ -367,10 +421,19 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false, isSaved, tog
     event.currentTarget.setAttribute('aria-pressed', String(viewportOnly));
     updateList();
   });
+  function clearSelection() {
+    if (!selected) return;
+    selected = null;
+    updateDirections();
+    draw();
+  }
+
+  element('map-clear-place')?.addEventListener('click', clearSelection);
   more?.addEventListener('click', appendList);
   new ResizeObserver(() => draw()).observe(view);
   return {
     focusPlace,
+    clearSelection,
     refreshSaved() {
       inView = [];
       updateList();
@@ -388,7 +451,6 @@ function createAtlas(openPlace, {prefix = '', terrainLayer = false, isSaved, tog
     },
     setResults(places, matchPriority = new Map(), hasSearch = false) {
       searching = hasSearch;
-      if (list) element('atlas-list-title').textContent = searching ? 'نتائج البحث' : 'الأماكن القريبة';
       priority = matchPriority;
       if (places.length === results.length && places.every((place, i) => results[i].place === place)) {
         if (visible) updateList();

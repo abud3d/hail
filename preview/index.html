@@ -7,8 +7,8 @@
 <title>معاينة دليل حائل</title>
 <link rel="stylesheet" href="./site.css?v=full-map">
 <script defer src="./data.js"></script>
-<script defer src="./atlas.js"></script>
-<script defer src="./site.js?v=full-map"></script>
+<script defer src="./atlas.js?v=pinch"></script>
+<script defer src="./site.js?v=pinch"></script>
 </head>
 <body>
 <header><div class="wrap top"><a class="brand" href="#home">دليل حائل</a><nav class="desktop-nav" aria-label="الأقسام"><a href="#atlas">الخريطة</a><a href="#listing">الأماكن</a><a href="#trails">المسارات</a></nav><button id="theme" type="button">تبديل المظهر</button></div></header>
@@ -38,7 +38,7 @@
   </div>
   <div id="map-search-panel" aria-labelledby="atlas-title">
     <div class="map-search-tools">
-      <label class="map-search"><span class="sr-only">البحث في خريطة حائل</span><input id="map-search" type="search" autocomplete="off" placeholder="ابحث عن موقع أو قسم"></label>
+      <label class="map-search"><span class="sr-only">البحث في خريطة حائل</span><input id="map-search" type="search" autocomplete="off" placeholder="بحث موقع او تصنيف .. ابودعد"></label>
       <div class="map-categories" aria-label="الأقسام السريعة">
         <button type="button" data-map-category="" aria-pressed="true">الكل</button>
         <button type="button" data-map-category="dunes" aria-pressed="false">نفود</button>
@@ -53,6 +53,7 @@
         <button id="map-sheet-toggle" type="button" aria-expanded="true" aria-controls="map-sheet-content">طي القائمة</button>
       </div>
       <div id="map-sheet-content">
+        <button id="map-clear-place" type="button" hidden>إلغاء تحديد المكان</button>
         <button id="map-viewport" type="button" aria-pressed="false">ضمن الخريطة</button>
         <p id="atlas-data-status" class="muted" role="status"></p>
         <p id="atlas-location" role="status" hidden></p>

@@ -17,7 +17,7 @@ const mapCategories = {
 };
 const savedPlaces = new Set(readLocalList('hail-saved').filter(item => typeof item === 'string'));
 const notes = readLocalList('hail-map-notes').filter(item => typeof item === 'string');
-const atlasMap = createAtlas(showDetails, {isSaved: id => savedPlaces.has(id), toggleSaved});
+const atlasMap = createAtlas(showDetails, {isSaved: id => savedPlaces.has(id), toggleSaved, nearbyPlaces: () => places, onSelect: () => { showMapTab('search'); setMapSheet(true); }});
 const terrainMap = createAtlas(() => {}, {prefix: 'terrain-', terrainLayer: true});
 
 function readLocalList(key) {
@@ -447,6 +447,7 @@ function setMapSheet(expanded) {
 $('map-sheet-toggle').addEventListener('click', () => setMapSheet($('map-sheet-content').hidden));
 $('map-search').addEventListener('input', () => {
   setMapSheet(true);
+  atlasMap.clearSelection();
   renderMapSearch();
 });
 $('locate-atlas').addEventListener('click', () => {
@@ -460,6 +461,7 @@ for (const chip of document.querySelectorAll('[data-map-category]')) {
     if (Object.values(mapCategories).some(pattern => pattern.test(word || ''))) $('map-search').value = '';
     setMapCategory(key);
     setMapSheet(true);
+    atlasMap.clearSelection();
     renderMapSearch();
   });
 }
