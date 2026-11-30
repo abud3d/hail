@@ -65,6 +65,7 @@ function selectCandidate(point, label) {
   stopCandidate = point;
   if (label) el('trip-stop-name').value = label;
   el('trip-add-stop').disabled = draft.length >= 12;
+  el('trip-clear-stop').hidden = false;
   el('trip-stop-status').textContent = 'تم تحديد الموقع. اضغط + لإضافة المحطة ' + format.format(draft.length + 1) + '.';
   drawMap(draft);
 }
@@ -124,6 +125,15 @@ el('trip-stop-name').addEventListener('input', async event => {
   }
 });
 
+el('trip-clear-stop').addEventListener('click', () => {
+  stopCandidate = null;
+  searchVersion++;
+  el('trip-stop-name').value = '';
+  el('trip-stop-results').hidden = true;
+  el('trip-stop-status').textContent = '';
+  renderDraft();
+});
+
 el('trip-add-stop').addEventListener('click', () => {
   if (!stopCandidate || draft.length >= 12 || account || invite) return;
   const name = el('trip-stop-name');
@@ -144,6 +154,7 @@ function renderDraft() {
       button('حذف', () => { draft.splice(index, 1); renderDraft(); }));
     return item;
   }));
+  el('trip-clear-stop').hidden = !stopCandidate;
   el('trip-add-stop').disabled = !stopCandidate || draft.length >= 12;
   el('trip-pick-stop').disabled = draft.length >= 12;
   el('trip-pick-stop').textContent = draft.length >= 12 ? 'اكتمل عدد المحطات'
@@ -318,13 +329,40 @@ function enterTrip(payload, enterLive = false) {
 el('trip-form').addEventListener('submit', async event => {
   event.preventDefault();
   const data = new FormData(event.currentTarget);
-  el('trip-submit').disabled = true;
+  const message = el('trip-create-status');
+  const submit = el('trip-submit');
+  const name = String(data.get('name') || '').trim();
+  const title = String(data.get('title') || '').trim() || 'رحلة جماعية';
+  if (!name) {
+    message.textContent = 'اكتب اسمك في الرحلة.';
+    return;
+  }
+  if (!invite && draft.length < 2) {
+    message.textContent = stopCandidate
+      ? 'اضغط + لحفظ المحطة المحددة. يلزم إضافة محطتين على الأقل.'
+      : 'أضف محطتين على الأقل بزر +، ثم أعد المحاولة.';
+    return;
+  }
+  if (!invite && stopCandidate) {
+    message.textContent = 'لديك محطة محددة. اضغط + لإضافتها قبل إنشاء الرحلة.';
+    return;
+  }
+  submit.disabled = true;
+  message.textContent = invite ? 'يجري الانضمام…' : 'يجري إنشاء الرحلة…';
   try {
-    const payload = invite ? await request('join', {invite, name: data.get('name')})
-      : await request('create', {name: data.get('name'), title: data.get('title'), stops: draft});
+    const signal = AbortSignal.timeout(15000);
+    const payload = invite ? await request('join', {invite, name}, undefined, signal)
+      : await request('create', {name, title, stops: draft}, undefined, signal);
     enterTrip(payload, Boolean(invite));
-  } catch (error) { status(error.message); }
-  finally { el('trip-submit').disabled = false; }
+    if (account.role === 'owner') {
+      el('trip-controls').scrollIntoView({block: 'start'});
+      el('trip-start').focus({preventScroll: true});
+      status('تم إنشاء الرحلة. اضغط «بدء» أو شارك رابطها.');
+    }
+  } catch (error) {
+    message.textContent = error.name === 'TimeoutError'
+      ? 'تأخر رد الخادم. أعد المحاولة بعد التحقق من الاتصال.' : error.message;
+  } finally { submit.disabled = false; }
 });
 
 async function autoJoin() {

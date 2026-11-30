@@ -6,10 +6,10 @@
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
   <title>الرحلة الجماعية · دليل حائل</title>
-  <link rel="stylesheet" href="./site.css?v=trip-heading">
+  <link rel="stylesheet" href="./site.css?v=trip-start-fix">
   <script defer src="./data.js"></script>
-  <script defer src="./atlas.js?v=trip-heading"></script>
-  <script defer src="./trip.js?v=trip-heading"></script>
+  <script defer src="./atlas.js?v=trip-start-fix"></script>
+  <script defer src="./trip.js?v=trip-start-fix"></script>
 </head>
 <body>
 <header><div class="wrap top"><a class="brand" href="./index.html#atlas">خريطة حائل</a></div></header>
@@ -23,11 +23,12 @@
   <form id="trip-form" class="trip-box">
     <label>اسمك في الرحلة<input name="name" required maxlength="50" autocomplete="nickname"></label>
     <div id="trip-builder">
-      <label>اسم الرحلة<input name="title" maxlength="80"></label>
+      <label>اسم الرحلة (اختياري)<input name="title" maxlength="80" placeholder="رحلة جماعية"></label>
       <div class="trip-stop-entry">
         <label>اسم المحطة<input id="trip-stop-name" maxlength="80" placeholder="ابحث باسم المكان أو حدده على الخريطة" autocomplete="off"></label>
         <button id="trip-add-stop" type="button" aria-label="إضافة المحطة" disabled>+</button>
       </div>
+      <button id="trip-clear-stop" type="button" hidden>إلغاء المحطة المحددة</button>
       <p id="trip-stop-status" role="status"></p>
       <ul id="trip-stop-results" hidden></ul>
       <p>أضف المحطات بالترتيب، مثل ١ ثم ٢ ثم ٣. يكفي إدخال محطتين لإنشاء الرحلة.</p>
@@ -35,6 +36,7 @@
       <ol id="draft-stops"></ol>
     </div>
     <button id="trip-submit" type="submit">إنشاء الرحلة</button>
+    <p id="trip-create-status" role="status"></p>
   </form>
   <section id="trip-controls" class="trip-box" hidden>
     <div class="tools">
