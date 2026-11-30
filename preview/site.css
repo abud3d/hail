@@ -142,7 +142,9 @@ body[data-page="atlas"] > :is(header, footer, .mobile-nav) { display: none; }
 .map-search input, .map-categories button, #atlas-view .atlas-controls > * { box-shadow: 0 .15rem .55rem #1028202e; }
 .map-layer { border-radius: .55rem; }
 #map-directions { min-width: 2.65rem; text-align: center; padding: .4rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--panel); text-decoration: none; font-size: 1.2rem; }
-#map-directions[aria-disabled="true"] { opacity: .65; }
+#map-route-panel { margin-block: .5rem; padding: .55rem; border: 1px solid var(--line); border-radius: .55rem; }
+#map-google-directions, #map-route-clear { font-size: .875rem; }
+#map-route-clear { margin-inline-start: .45rem; padding: .2rem .35rem; }
 .map-list-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .35rem; }
 .map-list-head h2 { font-size: 1.1rem; margin: 0; }
 .map-list-head button { padding: .2rem .45rem; font-size: .875rem; }
