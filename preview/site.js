@@ -9,7 +9,18 @@ let placesById = new Map();
 const sections = {home:'home', atlas:'atlas', listing:'catalog', trails:'catalog', place:'detail'};
 const titles = {home:'دليل حائل الجغرافي', atlas:'خريطة حائل', listing:'أماكن حائل', trails:'مسارات حائل'};
 let mapTab = 'search', mapCategory = '';
+const cityCategories = {
+  parks: 'الحدائق', landmarks: 'المعالم', lodging: 'السكن', health: 'الصحة',
+  shopping: 'التسوق', restaurants: 'المطاعم', cafes: 'المقاهي'
+};
 const mapCategories = {
+  parks: /^(?:ال)?(?:حديقه|حديقة|حدائق|منتزه|منتزة|منتزهات|متنزه|متنزهات)$/u,
+  landmarks: /^(?:ال)?(?:معالم|معلم|اثار|قلعه|قلعة|قصر|متحف|متاحف)$/u,
+  lodging: /^(?:ال)?(?:سكن|فندق|فنادق|شقق|منتجع|منتجعات)$/u,
+  health: /^(?:ال)?(?:صحه|صحة|مستشفي|مستشفيات|عيادة|عياده|عيادات|صيدلية|صيدليه)$/u,
+  shopping: /^(?:ال)?(?:تسوق|سوق|اسواق|مول|متجر|متاجر)$/u,
+  restaurants: /^(?:ال)?(?:مطعم|مطاعم)$/u,
+  cafes: /^(?:ال)?(?:مقهي|مقاهي|كافيه|كافيهات)$/u,
   dunes: /^(?:ال)?(?:نفود|نفذ|نفد|كثيب|كثبان|رمال|رملي[هة])$/u,
   valleys: /^(?:ال)?(?:شعيب|شعيبه|شعبان|شعاب|وادي|واد|اوديه|اودية)$/u,
   mountains: /^(?:ال)?(?:جبل|جبال|قمه|قمة)$/u,
@@ -150,6 +161,11 @@ function similarWord(a, b) {
 function matchesMapCategory(place, key) {
   if (!key) return true;
   if (key === 'trails') return place.type === 'LineString';
+  if (Object.hasOwn(cityCategories, key)) {
+    return place.categories.includes(cityCategories[key]) ||
+      (place.type === 'Point' && (key === 'parks' || key === 'landmarks') &&
+        place.mapWords.some(word => mapCategories[key].test(word)));
+  }
   return place.mapWords.some(word => mapCategories[key].test(word));
 }
 
@@ -170,6 +186,9 @@ function renderMapSearch() {
     }
     rows.push(place);
   }
+  const urban = Object.hasOwn(cityCategories, mapCategory || category || '');
+  $('atlas').toggleAttribute('data-city-category', urban);
+  $('city-map-credit').hidden = typeof hailCityPoints === 'undefined' || !hailCityPoints.length;
   atlasMap.setResults(rows, priority, Boolean(query.length || mapCategory));
   const notice = $('atlas-data-status');
   notice.replaceChildren();
@@ -271,8 +290,37 @@ function render() {
   $('page').textContent = `${page.toLocaleString('ar-SA-u-nu-arab')} من ${total.toLocaleString('ar-SA-u-nu-arab')}`;
 }
 
+function addCityPlaces(base) {
+  const combined = base.map(place => ({...place, categories: [...place.categories]}));
+  const byName = new Map();
+  for (const place of combined) {
+    if (place.type !== 'Point') continue;
+    const key = HailData.normalize(place.name);
+    const previous = byName.get(key) || [];
+    previous.push(place);
+    byName.set(key, previous);
+  }
+  const cityPoints = typeof hailCityPoints === 'undefined' ? [] : hailCityPoints;
+  for (const [category, name, lon, lat] of cityPoints) {
+    const key = HailData.normalize(name);
+    const matches = byName.get(key) || [];
+    const same = matches.find(place => Math.abs(place.coordinates[0][0] - lon) < .001 &&
+      Math.abs(place.coordinates[0][1] - lat) < .001);
+    const label = cityCategories[category];
+    if (same) {
+      if (!same.categories.includes(label)) same.categories.push(label);
+      continue;
+    }
+    const place = {name, type: 'Point', coordinates: [[lon, lat]], categories: [label], description: ''};
+    combined.push(place);
+    matches.push(place);
+    byName.set(key, matches);
+  }
+  return combined;
+}
+
 function load(data) {
-  places = data.places.map(place => ({...place, search: HailData.normalize(place.name)}))
+  places = addCityPlaces(data.places).map(place => ({...place, search: HailData.normalize(place.name)}))
     .sort((a, b) => collator.compare(a.name, b.name));
   placesById = new Map();
   for (const place of places) {
@@ -616,6 +664,7 @@ for (const chip of document.querySelectorAll('[data-map-category]')) {
     setMapSheet(true);
     atlasMap.clearSelection();
     renderMapSearch();
+    if (Object.hasOwn(cityCategories, key)) atlasMap.frameResults();
   });
 }
 for (const item of document.querySelectorAll('[data-map-tab]')) {

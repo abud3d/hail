@@ -724,6 +724,9 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   new ResizeObserver(() => draw()).observe(view);
   return {
     focusPlace,
+    frameResults() {
+      if (results.length) fit();
+    },
     plot(places, frame = false) {
       results = resultsFor(places);
       if (frame && results.length) {

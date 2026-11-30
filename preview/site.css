@@ -337,3 +337,6 @@ button .ui-icon:not(:only-child) { margin-inline-end: .35rem; }
 @media (max-height: 30rem) {
   #atlas[data-sheet-expanded] .atlas-list { inset-block-start: auto; max-height: 43dvh; }
 }
+
+#atlas[data-city-category][data-sheet-expanded] .atlas-list { inset-block-start: auto; max-height: 32dvh; }
+@media (min-width: 49rem) { .map-search-tools { width: min(46rem, calc(100% - 2 * var(--map-gap))); } }
