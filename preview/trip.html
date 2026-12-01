@@ -6,16 +6,16 @@
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
   <title>الرحلة الجماعية · دليل السياحة</title>
-  <link rel="stylesheet" href="./site.css?v=0.3.1">
+  <link rel="stylesheet" href="./site.css?v=0.3.2">
   <script defer src="./data.js"></script>
-  <script defer src="./atlas.js?v=0.3.1"></script>
-  <script defer src="./trip.js?v=0.3.1"></script>
+  <script defer src="./atlas.js?v=0.3.2"></script>
+  <script defer src="./trip.js?v=0.3.2"></script>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./app-icon-192.png">
 <meta name="theme-color" content="#124c45">
 </head>
 <body>
-<header><div class="wrap top"><a class="brand" href="./index.html#atlas">خريطة حائل</a></div></header>
+<header><div class="wrap top"><a class="brand" href="./index.html">دليل السياحة</a></div></header>
 <main class="wrap trip-page">
   <h1 id="trip-title">الرحلة الجماعية</h1>
   <p id="trip-status" role="status"></p>
@@ -97,12 +97,18 @@
       <button id="trip-zoom-in" type="button" aria-label="تكبير">+</button>
       <button id="trip-zoom-out" type="button" aria-label="تصغير">−</button>
     </div>
-    <a id="trip-atlas-credit" class="atlas-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+    <details id="trip-map-attribution" class="atlas-credit">
+      <summary aria-label="مصادر الخريطة" title="مصادر الخريطة">ⓘ</summary>
+      <span class="map-credit-links">
+        <a id="trip-atlas-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+      </span>
+    </details>
   </div>
   <div class="trip-columns">
     <section id="trip-stops-panel" class="trip-box" hidden><h2>المحطات</h2><ol id="trip-stops"></ol></section>
     <section id="trip-members-panel" class="trip-box" hidden><h2>المشاركون</h2><p id="trip-members-empty" class="muted" hidden>أرسل رابط الرحلة لينضم المشاركون.</p><ul id="trip-members"></ul></section>
   </div>
 </main>
+<footer class="wrap site-footer trip-footer"><span><bdi>© 2026 Talal Aalali</bdi></span><span>الإصدار <bdi>v0.3.2</bdi></span></footer>
 </body>
 </html>

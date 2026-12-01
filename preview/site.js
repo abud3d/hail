@@ -9,6 +9,8 @@ let placesById = new Map();
 const sections = {home:'home', atlas:'atlas', listing:'catalog', trails:'catalog', place:'detail'};
 const titles = {home:'دليل السياحة | خريطة طلال ال علي وخريطة حائل', atlas:'خريطة حائل · دليل السياحة', listing:'أماكن حائل · دليل السياحة', trails:'مسارات حائل · دليل السياحة'};
 let mapTab = 'search', mapCategory = '';
+const mapTabTitles = {search: titles.atlas, saved: 'المحفوظات · دليل السياحة',
+  contribute: 'المساهمات · دليل السياحة', more: 'المزيد · دليل السياحة'};
 const cityCategories = {
   parks: 'الحدائق', landmarks: 'المعالم', lodging: 'السكن', health: 'الصحة',
   shopping: 'التسوق', restaurants: 'المطاعم', cafes: 'المقاهي'
@@ -163,6 +165,7 @@ async function loadCommunity() {
 function showMapTab(tab) {
   if (tab !== 'search') pickingNote = false;
   mapTab = tab;
+  if (route === 'atlas') document.title = mapTabTitles[tab];
   $('map-note-pick-banner').hidden = !pickingNote;
   for (const item of ['search', 'saved', 'contribute', 'more']) {
     $(`map-${item}-panel`).hidden = item !== tab;
@@ -284,7 +287,7 @@ function renderRoute(scroll = false) {
   if (route === 'atlas') showMapTab(previousRoute === 'atlas' ? mapTab : 'search');
   else atlasMap.setVisible(false);
   if (route !== 'place') terrainMap.setVisible(false);
-  document.title = titles[route] || 'تفاصيل المكان · دليل السياحة';
+  if (route !== 'atlas') document.title = titles[route] || 'تفاصيل المكان · دليل السياحة';
   if (route === 'listing' || route === 'trails') {
     $('type-filter').hidden = route === 'trails';
     render();
