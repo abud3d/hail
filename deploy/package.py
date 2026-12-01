@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = (
     'index.html', 'trip.html', 'tourism.html', 'updates.html', 'site.css', 'site.js',
     'data.js', 'atlas.js', 'city-data.js', 'natural-places.js', 'trip.js', 'home-day.js',
-    'install.js', 'app-icon-192.png', 'app-icon-512.png', 'manifest.webmanifest',
+    'install.js', 'community-client.js', 'app-icon-192.png', 'app-icon-512.png', 'manifest.webmanifest',
     'robots.txt', 'sitemap.xml', 'weather-alerts.php',
 )
 
@@ -23,7 +23,7 @@ def main():
 
     files = {name: ROOT / 'preview' / name for name in PUBLIC}
     files.update({f'_hail_private/{name}': ROOT / 'server' / name
-                  for name in ('api.php', 'trips.sql')})
+                  for name in ('api.php', 'trips.sql', 'community.php', 'admin-view.php')})
     if args.mode == 'install':
         apache = ROOT / 'deploy' / 'apache'
         files.update({

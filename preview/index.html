@@ -27,12 +27,13 @@
   "description": "دليل سياحي بخريطة تفاعلية، يبدأ بمعالم حائل وشعبانها وفياضها وعيونها وجبالها ونفودها ومساراتها."
 }
 </script>
-<link rel="stylesheet" href="./site.css?v=0.3.6">
+<link rel="stylesheet" href="./site.css?v=0.3.7">
 <script defer src="./data.js"></script>
-<script defer src="./atlas.js?v=0.3.6"></script>
+<script defer src="./atlas.js?v=0.3.7"></script>
 <script defer src="./city-data.js?v=0.3.4"></script>
-<script defer src="./natural-places.js?v=0.3.6"></script>
-<script defer src="./site.js?v=0.3.6"></script>
+<script defer src="./natural-places.js?v=0.3.7"></script>
+<script defer src="./community-client.js?v=0.3.7"></script>
+<script defer src="./site.js?v=0.3.7"></script>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./app-icon-192.png">
 <meta name="theme-color" content="#124c45">
@@ -40,14 +41,14 @@
 <script defer src="./home-day.js?v=0.3.4"></script>
 </head>
 <body>
-<header><div class="wrap top"><a class="brand" href="#home">دليل السياحة والكشتات</a><nav class="desktop-nav" aria-label="الأقسام"><a href="#atlas">الخريطة</a><a href="#listing">الأماكن</a><a href="#trails">المسارات</a></nav><button id="theme" type="button">تبديل المظهر</button></div></header>
+<header><div class="wrap top"><a class="brand" data-site-content="header" href="#home">دليل السياحة والكشتات</a><nav class="desktop-nav" aria-label="الأقسام"><a href="#atlas">الخريطة</a><a href="#listing">الأماكن</a><a href="#trails">المسارات</a></nav><button id="theme" type="button">تبديل المظهر</button></div></header>
 <main class="wrap">
 <section id="home" aria-labelledby="home-title">
   <div class="hero home-hero">
     <div class="home-hero-copy">
       <p class="eyebrow">خريطة طلال ال علي</p>
-      <h1 id="home-title">دليل السياحة والكشتات</h1>
-      <p>من شعبان حائل وجبالها إلى النفود والمسارات البرية. اعثر على وجهتك على الخريطة، واحفظ أماكنك، وخطّط لرحلتك.</p>
+      <h1 id="home-title" data-site-content="home_title">دليل السياحة والكشتات</h1>
+      <p data-site-content="home_intro">من شعبان حائل وجبالها إلى النفود والمسارات البرية. اعثر على وجهتك على الخريطة، واحفظ أماكنك، وخطّط لرحلتك.</p>
       <div class="tools hero-actions">
         <a class="primary" href="#atlas">افتح خريطة حائل</a>
         <a href="./tourism.html">دليل حائل السياحي</a>
@@ -217,6 +218,7 @@
     </div>
     <p id="map-note-place" role="status"></p>
     <form id="map-note-form">
+      <input type="text" name="website" autocomplete="off" tabindex="-1" hidden>
       <label>اسم المكان<input id="map-proposal-name" maxlength="80" required></label>
       <label>ملاحظات (اختياري)<textarea id="map-note" maxlength="500" rows="3"></textarea></label>
       <button type="submit">إرسال الاقتراح</button>
@@ -229,7 +231,8 @@
     <section id="map-local-notes" hidden><h2>محفوظة على هذا الجهاز</h2><ul id="map-notes"></ul></section>
   </section>
   <section id="map-more-panel" class="map-secondary" hidden>
-    <h1>المزيد</h1>
+    <h1 data-site-content="more_title">المزيد</h1>
+    <p data-site-content="more_intro" hidden></p>
     <div class="map-links map-more-grid">
       <a href="#home"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-7 9 7v9H3Z"/><path d="M10 20v-6h4v6"/></svg>الرئيسية</a>
       <a href="./updates.html"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8m-8 4h8m-8 4h5"/></svg>الجديد</a>
@@ -269,7 +272,7 @@
     <button type="button" data-map-tab="contribute"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14v11H9l-4 4Z"/><path d="M9 9h6m-6 3h4"/></svg>المساهمات</button>
     <button type="button" data-map-tab="more"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h1m6 0h1m6 0h1"/></svg>المزيد</button>
   </nav>
-  <footer class="map-footer"><span><bdi>© 2026 Talal Aalali</bdi></span><span>الإصدار <bdi>v0.3.6</bdi></span></footer>
+  <footer class="map-footer"><span><bdi data-site-content="footer">© 2026 Talal Aalali</bdi></span><span>الإصدار <bdi>v0.3.7</bdi></span></footer>
 </section>
 <section id="catalog" aria-labelledby="listing" hidden>
   <div class="section-head"><h2 id="listing">المواقع والمسارات</h2>
@@ -330,7 +333,7 @@
   <a href="#listing"><span aria-hidden="true">▤</span>الأماكن</a>
   <a href="#trails"><span aria-hidden="true">⌁</span>المسارات</a>
 </nav>
-<footer class="wrap site-footer"><span><bdi>© 2026 Talal Aalali</bdi></span><span>الإصدار <bdi>v0.3.6</bdi></span></footer>
+<footer class="wrap site-footer"><span><bdi data-site-content="footer">© 2026 Talal Aalali</bdi></span><span>الإصدار <bdi>v0.3.7</bdi></span></footer>
 <template id="place-reviews-template">
   <details class="place-reviews">
     <summary>التقييم والتعليقات <span class="review-summary"></span></summary>
@@ -346,6 +349,7 @@
       <button type="submit">حفظ التقييم</button>
     </form>
     <form class="place-comment-form">
+      <input type="text" name="website" autocomplete="off" tabindex="-1" hidden>
       <label>تعليقك<textarea required maxlength="500" rows="2"></textarea></label>
       <button type="submit">إضافة تعليق</button>
     </form>

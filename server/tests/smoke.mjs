@@ -83,20 +83,65 @@ assert.equal(next.meeting, null);
 await call('advance', {credential: owner.credential, data: {active: 0}, expected: 409});
 await Promise.all([ownerStream.close(), guestStream.close()]);
 
-const rating = await call('review', {data: {place, rating: 5}});
+const {proof} = (await call('community')).payload;
+await call('review', {data:{place,rating:5}, expected:422});
+await new Promise(resolve=>setTimeout(resolve,2100));
+await call('review', {data:{place,rating:5, proof, website:'bot'}, expected:422});
+const rating = await call('review', {data: {place, rating: 5, proof}});
 const cookie = rating.headers.get('set-cookie').split(';')[0];
 assert.match(rating.headers.get('set-cookie'), /httponly/i);
-await call('review', {cookie, data: {place, rating: 4}});
-await call('review', {cookie, data: {place, comment: 'Integration test'}});
+await call('review', {cookie, data: {place, rating: 4, proof}});
+await call('review', {cookie, data: {place, name:'Test map label', comment: 'Integration test', proof}});
 const shared = await call('review');
 assert.equal(shared.payload.rating, 0);
 assert.equal(shared.payload.total, 1);
 assert.equal(shared.payload.average, 4);
-assert.deepEqual(shared.payload.comments, ['Integration test']);
+assert.deepEqual(shared.payload.comments, []);
+assert.deepEqual((await call('review',{cookie})).payload.pending,['Integration test']);
 const feed = (await call('contributions')).payload.items.filter(item => item.place === place);
-assert.equal(feed.length, 2);
+assert.equal(feed.length, 1);
 assert.ok(feed.some(item => item.kind === 'rating' && item.value === 4 && item.time > 0));
-assert.ok(feed.some(item => item.kind === 'comment' && item.value === 'Integration test'));
-await call('proposal', {cookie, expected: 201, data: {name: 'Test place', note: '', point: [41.7, 27.5]}});
+await call('proposal', {cookie, expected: 201, data: {name: 'Test place', note: '', point: [41.7, 27.5], proof}});
+assert.deepEqual((await call('community')).payload.places,[]);
+const own = (await call('contributions',{cookie})).payload.items;
+assert.equal(own.find(item=>item.kind==='comment').status,'pending');
+assert.equal(own.find(item=>item.kind==='proposal').status,'pending');
+assert.equal(own.find(item=>item.kind==='comment').alias,own.find(item=>item.kind==='proposal').alias);
+await call('metrics',{data:{metric:'category:faydat'}});
 
-console.log('PASS: SQLite reviews, invite, independent live streams, GPS sharing and stop, organizer authorization and station advancement.');
+if (process.env.HAIL_TEST_ADMIN_PASSWORD) {
+  const adminUrl = new URL('api.php?action=admin', base);
+  const headers = {Authorization:'Basic '+Buffer.from('admin:'+process.env.HAIL_TEST_ADMIN_PASSWORD).toString('base64')};
+  assert.equal((await fetch(adminUrl)).status,401);
+  const login = await fetch(adminUrl,{headers});
+  assert.equal(login.status,200);
+  const html = await login.text();
+  assert.match(html,/Test map label/);
+  assert.match(html,/Test place/);
+  assert.match(html,/التصنيف · فياض/);
+  const csrf = html.match(/name="csrf" value="([^"]+)"/)[1];
+  const recordId = kind => {
+    const pattern = kind === 'comment'
+      ? /name="op" value="comment">\s*<input type="hidden" name="id" value="(\d+)"/
+      : /<strong>Test place<\/strong>[\s\S]*?name="id" value="(\d+)"/;
+    return html.match(pattern)[1];
+  };
+  async function adminPost(fields, expected=303) {
+    const response = await fetch(adminUrl,{method:'POST',headers,redirect:'manual',body:new URLSearchParams(fields)});
+    assert.equal(response.status,expected,await response.text());
+  }
+  await adminPost({op:'comment',status:'approved',id:recordId('comment')},403);
+  await adminPost({csrf,op:'comment',status:'approved',id:recordId('comment')});
+  assert.deepEqual((await call('review')).payload.comments,['Integration test']);
+  await adminPost({csrf,op:'category',name:'رحلات طبيعية'});
+  await adminPost({csrf,op:'place',status:'approved',id:recordId('proposal'),name:'Test place',lat:'27.5',lon:'41.7',category:'رحلات طبيعية'});
+  await adminPost({csrf,op:'place',name:'Admin place',lat:'27.6',lon:'41.8'});
+  await adminPost({csrf,op:'content',home_title:'عنوان تجريبي',more_intro:'وصف المزيد'});
+  const published = (await call('community')).payload;
+  assert.deepEqual(published.categories,['رحلات طبيعية']);
+  assert.equal(published.places.length,2);
+  assert.equal(published.places[0].category,'رحلات طبيعية');
+  assert.equal(published.content.home_title,'عنوان تجريبي');
+  assert.equal(published.content.secret,undefined);
+}
+console.log('PASS: trips, SQLite ratings, moderation, anonymous aliases, bot checks and metrics.');

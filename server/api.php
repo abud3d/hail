@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require __DIR__ . '/community.php';
+
 final class HttpError extends RuntimeException {}
 
 function reply(array $data, int $status = 200): never {
@@ -163,11 +165,14 @@ function reviewUser(PDO $db, bool $create): ?string {
 
 function reviews(PDO $db, string $place, ?string $author): array {
     $totals = query($db, 'SELECT COUNT(*) total, AVG(rating) average FROM place_ratings WHERE place=?', [$place])->fetch();
+    $comments = query($db, "SELECT comment,author FROM place_comments WHERE place=? AND status='approved' ORDER BY id DESC LIMIT 50",
+        [$place])->fetchAll();
     return ['rating' => $author ? (int)query($db, 'SELECT rating FROM place_ratings WHERE place=? AND author=?',
         [$place, $author])->fetchColumn() : 0, 'total' => (int)$totals['total'],
         'average' => $totals['average'] === null ? null : round((float)$totals['average'], 1),
-        'comments' => query($db, 'SELECT comment FROM place_comments WHERE place=? ORDER BY id DESC LIMIT 50',
-            [$place])->fetchAll(PDO::FETCH_COLUMN)];
+        'comments' => array_column($comments,'comment'),
+        'commentAuthors' => array_map('aliasFor',array_column($comments,'author')),
+        'pending' => $author ? query($db,"SELECT comment FROM place_comments WHERE place=? AND author=? AND status='pending' ORDER BY id DESC LIMIT 20",[$place,$author])->fetchAll(PDO::FETCH_COLUMN) : []];
 }
 
 header('Cache-Control: private, no-store');
@@ -185,14 +190,27 @@ try {
         $db->exec('PRAGMA journal_mode=WAL;');
         $db->exec('BEGIN IMMEDIATE');
         try {
-            $db->exec(file_get_contents(__DIR__ . '/trips.sql'));
-            $columns = $db->query('PRAGMA table_info(place_ratings)')->fetchAll(PDO::FETCH_COLUMN, 1);
-            if (!in_array('updated', $columns, true)) {
-                $db->exec('ALTER TABLE place_ratings ADD COLUMN updated INTEGER NOT NULL DEFAULT 0');
+            if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 2) {
+                $db->exec(file_get_contents(__DIR__ . '/trips.sql'));
+                $columns = $db->query('PRAGMA table_info(place_ratings)')->fetchAll(PDO::FETCH_COLUMN, 1);
+                if (!in_array('updated', $columns, true)) {
+                    $db->exec('ALTER TABLE place_ratings ADD COLUMN updated INTEGER NOT NULL DEFAULT 0');
+                }
+                $db->exec('CREATE INDEX IF NOT EXISTS place_ratings_updated ON place_ratings(updated DESC)');
+                $db->exec('CREATE INDEX IF NOT EXISTS place_comments_created ON place_comments(created DESC)');
+                $db->exec('PRAGMA user_version=2;');
             }
-            $db->exec('CREATE INDEX IF NOT EXISTS place_ratings_updated ON place_ratings(updated DESC)');
-            $db->exec('CREATE INDEX IF NOT EXISTS place_comments_created ON place_comments(created DESC)');
-            $db->exec('PRAGMA user_version=2; COMMIT;');
+            $db->exec('COMMIT');
+        } catch (Throwable $error) {
+            $db->exec('ROLLBACK');
+            throw $error;
+        }
+    }
+    if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 3) {
+        $db->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 3) communitySchema($db);
+            $db->exec('PRAGMA user_version=3; COMMIT;');
         } catch (Throwable $error) {
             $db->exec('ROLLBACK');
             throw $error;
@@ -201,10 +219,22 @@ try {
     $action = $_GET['action'] ?? '';
     $method = $_SERVER['REQUEST_METHOD'];
     if ($method === 'GET' && $action === 'stream') streamTrip($db, $state, member($db));
+    if ($action === 'admin') admin($db,$state,$method);
+    if ($method === 'GET' && $action === 'community') reply(publicCommunity($db));
     if ($method === 'GET' && $action === 'contributions') {
-        reply(['items' => query($db, "SELECT place, 'rating' AS kind, rating AS value, updated AS time FROM place_ratings
-            UNION ALL SELECT place, 'comment' AS kind, comment AS value, created AS time FROM place_comments
-            ORDER BY time DESC LIMIT 60")->fetchAll()]);
+        $author = reviewUser($db,false);
+        $items = query($db, "SELECT * FROM (SELECT place, 'rating' kind, rating value, updated time, author, '' name, 'approved' status FROM place_ratings
+            UNION ALL SELECT place, 'comment', comment, created, author, place_name, status FROM place_comments
+                WHERE status='approved' OR author=?
+            UNION ALL SELECT CASE WHEN status='approved' THEN 'managed-'||id ELSE '' END, 'proposal', note, created, author, name, status FROM place_proposals
+                WHERE status='approved' OR author=?
+            ) ORDER BY status<>'approved' DESC,time DESC LIMIT 100",[$author,$author])->fetchAll();
+        foreach ($items as &$item) {
+            $item['alias']=aliasFor($item['author']);
+            unset($item['author']);
+        }
+        unset($item);
+        reply(['items'=>$items]);
     }
     if ($method === 'GET' && $action === 'review') reply(reviews($db, placeId($_GET['place'] ?? null), reviewUser($db, false)));
     if ($method !== 'POST' || stripos($_SERVER['CONTENT_TYPE'] ?? '', 'application/json') !== 0) {
@@ -216,7 +246,23 @@ try {
     catch (JsonException) { fail(400, 'الطلب غير صالح.'); }
     if (!is_array($input)) fail(400, 'الطلب غير صالح.');
 
+    if ($action === 'metrics') {
+        $metric = $input['metric'] ?? null;
+        if (!is_string($metric) || (!in_array($metric,METRICS,true) &&
+            !(str_starts_with($metric,'category:') && isset(CATEGORY_METRICS[substr($metric,9)])) &&
+            !(str_starts_with($metric,'category:custom:') && strlen($metric) <= 260 &&
+                query($db,'SELECT 1 FROM community_categories WHERE name=?',[substr($metric,16)])->fetchColumn()))) {
+            fail(422,'الإحصاء غير صالح.');
+        }
+        if (quota($db,'metrics',60,100)) {
+            $day = (new DateTimeImmutable('now',new DateTimeZone('Asia/Riyadh')))->format('Y-m-d');
+            query($db,'INSERT INTO community_metrics VALUES (?,?,1) ON CONFLICT(day,metric) DO UPDATE SET count=count+1',
+                [$day,$metric]);
+        }
+        reply(['ok'=>true]);
+    }
     if ($action === 'proposal') {
+        guardCommunity($db,$input);
         $name = cleanText($input['name'] ?? null, 80);
         $note = $input['note'] ?? '';
         $note = $note === '' ? '' : cleanText($note, 500);
@@ -229,6 +275,7 @@ try {
 
     if ($action === 'review') {
         $place = placeId($input['place'] ?? null);
+        guardCommunity($db,$input);
         $author = reviewUser($db, true);
         if (array_key_exists('rating', $input)) {
             $rating = $input['rating'];
@@ -239,8 +286,9 @@ try {
             $comment = cleanText($input['comment'] ?? null, 500);
             $posted = (int)query($db, 'SELECT MAX(created) FROM place_comments WHERE place=? AND author=?', [$place, $author])->fetchColumn();
             if (time() - $posted < 5) fail(429, 'انتظر قليلًا قبل إرسال تعليق آخر.');
-            query($db, 'INSERT INTO place_comments (place,author,comment,created) VALUES (?,?,?,?)',
-                [$place, $author, $comment, time()]);
+            $name = ($input['name'] ?? '') === '' ? '' : cleanText($input['name'],190);
+            query($db, "INSERT INTO place_comments (place,author,comment,created,status,place_name) VALUES (?,?,?,?,'pending',?)",
+                [$place, $author, $comment, time(), $name]);
         }
         reply(reviews($db, $place, $author));
     }

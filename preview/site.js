@@ -129,19 +129,22 @@ function renderNotes() {
   }));
 }
 
-let communityItems = [], communityRequest = 0;
+let communityItems = [], communityRequest = 0, managedPlaces = [], managedCategories = [], baseData;
 function renderCommunity() {
   const list = $('map-community-feed');
-  const items = communityItems.filter(item => placesById.has(item.place));
+  const items = communityItems;
   list.replaceChildren(...items.map(item => {
     const place = placesById.get(item.place);
     const row = document.createElement('li');
-    const link = document.createElement('a');
-    link.href = '#place/' + place.id;
-    link.textContent = place.name;
+    const link = document.createElement(place ? 'a' : 'strong');
+    if (place) link.href = '#place/' + place.id;
+    link.textContent = place?.name || item.name || 'مساهمة على موقع سابق';
     const detail = document.createElement('p');
     detail.textContent = item.kind === 'rating' ? '★ ' + Number(item.value).toLocaleString('ar-SA') + '/٥' : item.value;
-    row.append(link, detail);
+    const author = document.createElement('small');
+    const state = {pending:'قيد المراجعة', rejected:'مرفوض'}[item.status];
+    author.textContent = [item.alias, state].filter(Boolean).join(' · ');
+    row.append(link, detail, author);
     if (item.time > 0) {
       const date = new Date(item.time * 1000);
       const time = document.createElement('time');
@@ -151,7 +154,7 @@ function renderCommunity() {
     }
     return row;
   }));
-  $('map-community-status').textContent = items.length ? '' : 'لا توجد تقييمات أو تعليقات للمواقع المعروضة بعد.';
+  $('map-community-status').textContent = items.length ? '' : 'لا توجد مساهمات بعد.';
 }
 
 async function loadCommunity() {
@@ -172,6 +175,7 @@ async function loadCommunity() {
 function showMapTab(tab) {
   if (tab !== 'search') pickingNote = false;
   mapTab = tab;
+  if (route === 'atlas' && tab !== 'search') HailCommunity.section(tab);
   if (route === 'atlas') document.title = mapTabTitles[tab];
   $('map-note-pick-banner').hidden = !pickingNote;
   for (const item of ['search', 'saved', 'contribute', 'more']) {
@@ -215,6 +219,7 @@ function similarWord(a, b) {
 function matchesMapCategory(place, key) {
   if (!key) return true;
   if (key === 'trails') return place.type === 'LineString';
+  if (key.startsWith('custom:')) return place.categories.includes(key.slice(7));
   if (place.categories.includes(naturalCategoryLabels[key])) return true;
   if (Object.hasOwn(cityCategories, key)) {
     return place.categories.includes(cityCategories[key]) ||
@@ -254,7 +259,8 @@ function renderMapSearch() {
     }
     rows.push(place);
   }
-  atlasMap.setResults(rows, priority, Boolean(searchText || mapCategory), searchText);
+  const activeCategory = document.querySelector('[data-map-category][aria-pressed="true"]:not([data-map-category=""])')?.textContent.trim();
+  atlasMap.setResults(rows, priority, Boolean(searchText || mapCategory), searchText || '', activeCategory || '');
   updateGoogleSearch();
   const notice = $('atlas-data-status');
   notice.replaceChildren();
@@ -294,6 +300,7 @@ function renderRoute(scroll = false) {
     else link.removeAttribute('aria-current');
   }
   document.body.dataset.page = route;
+  HailCommunity.section(route === 'atlas' && mapTab !== 'search' && previousRoute === 'atlas' ? mapTab : route);
   if (route === 'atlas') showMapTab(previousRoute === 'atlas' ? mapTab : 'search');
   else atlasMap.setVisible(false);
   if (route !== 'place') terrainMap.setVisible(false);
@@ -397,10 +404,15 @@ function addCityPlaces(base) {
       });
     }
   }
+  for (const item of managedPlaces) {
+    combined.push({name:item.name, managedId:Number(item.id), type:'Point', coordinates:[item.point],
+      categories:[item.category || 'أماكن مضافة'], description:item.note});
+  }
   return combined;
 }
 
 function load(data) {
+  baseData = data;
   places = addCityPlaces(data.places).map(place => ({
     ...place, search: HailData.normalize(place.name), aliasSearch: HailData.normalize(place.aliases || '')
   }))
@@ -408,13 +420,13 @@ function load(data) {
   placesById = new Map();
   for (const place of places) {
     place.mapWords = mapWords([place.name, place.aliases, ...place.categories].join(' '));
-    place.id = placeId(place);
+    place.id = place.managedId ? `managed-${place.managedId}` : placeId(place);
     const base = place.id;
     for (let suffix = 2; placesById.has(place.id); suffix++) place.id = base + '-' + suffix;
     placesById.set(place.id, place);
   }
   atlasMap.setResults(places);
-  const categories = [...new Set(places.flatMap(place => place.categories))].sort(collator.compare);
+  const categories = [...new Set([...places.flatMap(place => place.categories), ...managedCategories])].sort(collator.compare);
   $('category').replaceChildren(new Option('جميع الأقسام', ''), ...categories.map(name => new Option(name, name)));
   $('search').value = '';
   $('type').value = '';
@@ -463,13 +475,17 @@ function renderReviews(container, place, expanded = false) {
   let shared = null;
   const forms = [ratingForm, commentForm];
   function render() {
-    const {rating, comments, total, average} = shared || read();
+    const {rating, comments, total, average, pending = [], commentAuthors = []} = shared || read();
     ratingInput.value = rating ? String(rating) : '';
-    summary.textContent = rating || comments.length || total
+    summary.textContent = rating || comments.length || pending.length || total
       ? `· ${average != null ? '★ ' + count.format(average) + '/٥ · ' : rating ? '★ ' + count.format(rating) + '/٥ · ' : ''}${count.format(comments.length)} تعليق` : '';
-    list.replaceChildren(...comments.map(comment => {
+    list.replaceChildren(...comments.map((comment, index) => {
       const item = document.createElement('li');
-      item.textContent = comment;
+      item.textContent = [commentAuthors[index], comment].filter(Boolean).join(' · ');
+      return item;
+    }), ...pending.map(comment => {
+      const item = document.createElement('li');
+      item.textContent = 'قيد المراجعة · ' + comment;
       return item;
     }));
   }
@@ -477,7 +493,7 @@ function renderReviews(container, place, expanded = false) {
   async function reviewRequest(change) {
     const response = await fetch('./api.php?action=review&place=' + encodeURIComponent(place.id), change ? {
       method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({place: place.id, ...change})
+      body: JSON.stringify({place: place.id, name:place.name, ...change})
     } : {cache: 'no-store'});
     if (!change && response.status === 404) { server = false; return; }
     const data = await response.json();
@@ -493,14 +509,17 @@ function renderReviews(container, place, expanded = false) {
     buttons.forEach(button => { button.disabled = true; });
     try {
       if (server === null) await reviewRequest();
-      if (server) await reviewRequest(change);
+      if (server) {
+        const snapshot = await HailCommunity.get();
+        await reviewRequest({...change, proof:snapshot?.proof, website:commentForm.elements.website.value});
+      }
       else {
         const {rating, comments} = read();
         const value = change.rating ? [change.rating, ...comments] : [rating, change.comment, ...comments];
         if (!writeLocalList(key, value)) throw new Error('تعذر الحفظ في هذا المتصفح.');
       }
       if (change.comment) commentInput.value = '';
-      status.textContent = change.rating ? 'حُفظ تقييمك.' : 'حُفظ تعليقك.';
+      status.textContent = change.rating ? 'حُفظ تقييمك.' : server ? 'أُرسل تعليقك للمراجعة.' : 'حُفظ تعليقك على هذا الجهاز.';
       render();
     } catch (error) { status.textContent = error.message; }
     finally { buttons.forEach(button => { button.disabled = false; }); }
@@ -756,6 +775,9 @@ function applyMapSearch() {
 }
 
 $('map-search').addEventListener('input', applyMapSearch);
+$('map-search').addEventListener('change', () => {
+  if ($('map-search').value.trim()) HailCommunity.metric('search');
+});
 $('map-search-clear').addEventListener('click', () => {
   const search = $('map-search');
   search.value = '';
@@ -766,15 +788,14 @@ $('locate-atlas').addEventListener('click', () => {
   showMapTab('search');
   setMapSheet(true);
 });
-for (const chip of document.querySelectorAll('[data-map-category]')) {
-  chip.addEventListener('click', () => {
-    const key = chip.dataset.mapCategory === mapCategory ? '' : chip.dataset.mapCategory;
-    setMapCategory(key);
-    applyMapSearch();
-    if (Object.hasOwn(cityCategories, key)) atlasMap.frameResults();
-    updateGoogleSearch();
-  });
-}
+document.querySelector('.map-categories').addEventListener('click', event => {
+  const chip = event.target.closest('[data-map-category]');
+  if (!chip) return;
+  const key = chip.dataset.mapCategory === mapCategory ? '' : chip.dataset.mapCategory;
+  setMapCategory(key);
+  applyMapSearch();
+  if (Object.hasOwn(cityCategories, key) || key.startsWith('custom:')) atlasMap.frameResults();
+});
 for (const service of document.querySelectorAll('[data-map-service]')) {
   service.addEventListener('click', () => showMapTab(service.dataset.mapService));
 }
@@ -819,17 +840,19 @@ $('map-note-form').addEventListener('submit', async event => {
   const send = event.currentTarget.querySelector('button[type="submit"]');
   send.disabled = true;
   try {
+    const snapshot = await HailCommunity.get();
     const response = await fetch('./api.php?action=proposal', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({name, note, point:notePoint}), signal:AbortSignal.timeout(12000)
+      body:JSON.stringify({name, note, point:notePoint, proof:snapshot?.proof, website:$('map-note-form').elements.website.value}), signal:AbortSignal.timeout(12000)
     });
-    if (!response.ok) throw new Error();
+    if (!response.ok) throw new Error((await response.json()).error || 'تعذّر إرسال الاقتراح.');
     $('map-proposal-name').value = '';
     $('map-note').value = '';
     notePoint = undefined;
     $('map-note-place').textContent = '';
     message.textContent = 'أُرسل المكان للمراجعة.';
-  } catch { message.textContent = 'تعذّر إرسال الاقتراح. احتفظت الواجهة بما أدخلته.'; }
+    void loadCommunity();
+  } catch (error) { message.textContent = error.message || 'تعذّر إرسال الاقتراح.'; }
   finally { send.disabled = false; }
 });
 
@@ -845,6 +868,23 @@ if (location.hash === '#atlas') {
 }
 window.addEventListener('hashchange', () => { page = 1; renderRoute(true); });
 load({places: []});
+if (/^https?:$/.test(location.protocol)) {
+  void HailCommunity.get().then(data => {
+    if (!data) return;
+    managedPlaces = Array.isArray(data.places) ? data.places : [];
+    managedCategories = Array.isArray(data.categories) ? data.categories : [];
+    const chips = document.querySelector('.map-categories');
+    for (const category of managedCategories) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.dataset.mapCategory = 'custom:' + category;
+      chip.setAttribute('aria-pressed','false');
+      chip.textContent = category;
+      chips.append(chip);
+    }
+    if (managedPlaces.length || managedCategories.length) load(baseData);
+  });
+}
 if (/^https?:$/.test(location.protocol)) loadSource();
 else {
   initialized = true;
