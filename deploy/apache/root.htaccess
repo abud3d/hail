@@ -1,0 +1,5 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^_hail_private(?:/|$) - [F,END,NC]
+    RewriteRule ^api\.php$ - [E=HAIL_PRIVATE_READY:1,E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+</IfModule>

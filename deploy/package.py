@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Build a clean Apache install or an update to an existing installation."""
+
+import argparse
+from pathlib import Path
+from stat import S_IFREG
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+ROOT = Path(__file__).resolve().parents[1]
+PUBLIC = (
+    'index.html', 'trip.html', 'tourism.html', 'site.css', 'site.js',
+    'data.js', 'atlas.js', 'city-data.js', 'trip.js', 'home-day.js',
+    'install.js', 'app-icon-192.png', 'app-icon-512.png', 'manifest.webmanifest',
+    'robots.txt', 'sitemap.xml', 'weather-alerts.php',
+)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('mode', choices=('install', 'update'))
+    parser.add_argument('output', type=Path)
+    args = parser.parse_args()
+
+    files = {name: ROOT / 'preview' / name for name in PUBLIC}
+    files.update({f'_hail_private/{name}': ROOT / 'server' / name
+                  for name in ('api.php', 'trips.sql')})
+    if args.mode == 'install':
+        apache = ROOT / 'deploy' / 'apache'
+        files.update({
+            '.htaccess': apache / 'root.htaccess',
+            '_hail_private/.htaccess': apache / 'private.htaccess',
+            'api.php': apache / 'api.php',
+        })
+
+    contents = {name: path.read_bytes() for name, path in files.items()}
+    with ZipFile(args.output, 'x', compression=ZIP_DEFLATED) as archive:
+        for name, data in contents.items():
+            entry = ZipInfo(name)
+            entry.create_system = 3
+            entry.external_attr = (S_IFREG | 0o644) << 16
+            archive.writestr(entry, data, compress_type=ZIP_DEFLATED)
+
+    with ZipFile(args.output) as archive:
+        if archive.testzip() is not None:
+            raise RuntimeError('Failed ZIP integrity check')
+    print(args.output)
+
+
+if __name__ == '__main__':
+    main()
