@@ -26,7 +26,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     'wayback-recent': ['3692', '83b1b21c156f4c62a6dc0d90b088879c'],
     'wayback-older': ['16453', '356472a9dc3942a28c6c0ad2294d0751']
   };
-  let viewportOnly = false, searching = false, priority = new Map();
+  let viewportOnly = false, searching = false, searchText = '', priority = new Map();
   const format = new Intl.NumberFormat('ar-SA', {maximumFractionDigits: 1});
   const listPage = 30;
   let position, selected, inView = [], shown = 0;
@@ -203,8 +203,10 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
       if (selected) return Number(b.place === selected) - Number(a.place === selected) || a.meters - b.meters;
       return (priority.get(a.place) ?? 0) - (priority.get(b.place) ?? 0) || a.meters - b.meters;
     });
-    element('atlas-list-title').textContent = selected ? 'بالقرب من ' + selected.name
+    const heading = selected ? 'بالقرب من ' + selected.name
       : searching ? 'نتائج البحث' : 'الأماكن القريبة';
+    element('atlas-list-title').textContent = searchText && !selected
+      ? `${heading} عن «${searchText}»` : heading;
     element('map-clear-place').hidden = !selected;
     element('map-place-directions').hidden = !selected;
     const reference = selected ? 'من المكان المحدد' : position ? 'من موقعك' : 'من مركز الخريطة';
@@ -976,8 +978,9 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
       if (visible && needsFit) fit();
       else if (visible) draw();
     },
-    setResults(places, matchPriority = new Map(), hasSearch = false) {
+    setResults(places, matchPriority = new Map(), hasSearch = false, query = '') {
       searching = hasSearch;
+      searchText = query;
       priority = matchPriority;
       if (places.length === results.length && places.every((place, i) => results[i].place === place)) {
         if (visible) updateList();
