@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>دليل السياحة والكشتات | خريطة حائل</title>
-<meta name="description" content="خريطة طلال ال علي التفاعلية ودليل السياحة والكشتات في حائل. تصفّح الشعبان والجبال والنفود والمسارات والحدائق والمعالم، واحفظ الأماكن وخطّط لرحلتك.">
-<meta name="keywords" content="خريطة طلال ال علي, خريطة طلال آل علي, خريطة حائل, دليل السياحة والكشتات, شعبان حائل, جبال حائل, نفود حائل, مسارات حائل, معالم حائل, حدائق حائل, السياحة في السعودية">
+<meta name="description" content="خريطة طلال ال علي التفاعلية ودليل السياحة والكشتات في حائل. تصفّح الشعبان والفياض والعيون والجبال والنفود والمسارات والحدائق والمعالم، واحفظ الأماكن وخطّط لرحلتك.">
+<meta name="keywords" content="خريطة طلال ال علي, خريطة طلال آل علي, خريطة حائل, دليل السياحة والكشتات, شعبان حائل, فيضة, فياض حائل, عين, عيون حائل, جبال حائل, نفود حائل, مسارات حائل, معالم حائل, حدائق حائل, السياحة في السعودية">
 <meta name="author" content="Talal Aalali">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://map.aalali.com/">
@@ -13,7 +13,7 @@
 <meta property="og:locale" content="ar_SA">
 <meta property="og:site_name" content="دليل السياحة والكشتات">
 <meta property="og:title" content="دليل السياحة والكشتات">
-<meta property="og:description" content="اكتشف شعبان حائل ونفودها وجبالها، وشوف الأماكن القريبة وخطّط لكشتتك أو رحلتك الجماعية.">
+<meta property="og:description" content="اكتشف شعبان حائل وفياضها وعيونها ونفودها وجبالها، وشوف الأماكن القريبة وخطّط لكشتتك أو رحلتك الجماعية.">
 <meta property="og:url" content="https://map.aalali.com/">
 <script type="application/ld+json">
 {
@@ -24,14 +24,14 @@
   "url": "https://map.aalali.com/",
   "inLanguage": "ar-SA",
   "creator": {"@type": "Person", "name": "Talal Aalali"},
-  "description": "دليل سياحي بخريطة تفاعلية، يبدأ بمعالم حائل وشعبانها وجبالها ونفودها ومساراتها."
+  "description": "دليل سياحي بخريطة تفاعلية، يبدأ بمعالم حائل وشعبانها وفياضها وعيونها وجبالها ونفودها ومساراتها."
 }
 </script>
-<link rel="stylesheet" href="./site.css?v=0.3.4">
+<link rel="stylesheet" href="./site.css?v=0.3.4-map-search">
 <script defer src="./data.js"></script>
-<script defer src="./atlas.js?v=0.3.4"></script>
+<script defer src="./atlas.js?v=0.3.4-map-search"></script>
 <script defer src="./city-data.js?v=0.3.4"></script>
-<script defer src="./site.js?v=0.3.4-share"></script>
+<script defer src="./site.js?v=0.3.4-map-search"></script>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./app-icon-192.png">
 <meta name="theme-color" content="#124c45">
@@ -104,6 +104,7 @@
     <div class="section-head"><h2 id="hail-destinations">استكشف حائل</h2><a href="#listing">جميع الأماكن</a></div>
     <div class="home-category-grid">
       <a href="./?category=valleys#atlas"><strong>الشعبان</strong><span>الشعاب والأودية</span></a>
+      <a href="./?category=faydat#atlas"><strong>الفياض</strong><span>الفياض في منطقة حائل</span></a>
       <a href="./?category=mountains#atlas"><strong>الجبال</strong><span>القمم والمعالم الجبلية</span></a>
       <a href="./?category=dunes#atlas"><strong>النفود</strong><span>الكثبان والوجهات الرملية</span></a>
       <a href="./?category=trails#atlas"><strong>المسارات</strong><span>مسارات موثقة على الخريطة</span></a>
@@ -140,9 +141,15 @@
   <div id="map-note-pick-banner" hidden>اضغط على الخريطة لاختيار موقع المساهمة. <button id="map-note-pick-cancel" type="button">إلغاء</button></div>
   <div id="map-search-panel" aria-labelledby="atlas-title">
     <div class="map-search-tools">
-      <label class="map-search"><span class="sr-only">البحث في خريطة حائل</span><input id="map-search" type="search" autocomplete="off" placeholder="بحث موقع او تصنيف .. ابودعد"></label>
+      <div class="map-search">
+        <label class="sr-only" for="map-search">البحث في خريطة حائل</label>
+        <input id="map-search" type="search" maxlength="190" autocomplete="off" placeholder="ابحث عن موقع أو تصنيف">
+        <button id="map-search-clear" type="button" aria-label="مسح عبارة البحث" hidden>×</button>
+      </div>
       <div class="map-categories" aria-label="التصنيفات تحت البحث">
         <button type="button" data-map-category="" aria-pressed="true">الكل</button>
+        <button type="button" data-map-category="faydat" aria-pressed="false">فياض</button>
+        <button type="button" data-map-category="springs" aria-pressed="false">عين</button>
         <button type="button" data-map-category="dunes" aria-pressed="false">نفود</button>
         <button type="button" data-map-category="parks" aria-pressed="false">الحدائق</button>
         <button type="button" data-map-category="landmarks" aria-pressed="false">المعالم</button>
