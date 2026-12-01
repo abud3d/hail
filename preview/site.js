@@ -25,6 +25,8 @@ const mapCategories = {
   cafes: /^(?:ال)?(?:مقهي|مقاهي|كافيه|كافيهات)$/u,
   dunes: /^(?:ال)?(?:نفود|نفذ|نفد|كثيب|كثبان|رمال|رملي[هة])$/u,
   valleys: /^(?:ال)?(?:شعيب|شعيبه|شعبان|شعاب|وادي|واد|اوديه|اودية)$/u,
+  faydat: /^(?:ال)?(?:فيضة|فيضه|فياض)$/u,
+  springs: /^(?:ال)?(?:عين|عيون)$/u,
   mountains: /^(?:ال)?(?:جبل|جبال|قمه|قمة)$/u,
   trails: /^(?:ال)?(?:مسار|مسارات)$/u
 };
@@ -228,7 +230,9 @@ function updateGoogleSearch() {
 $('map-google-search').addEventListener('click', updateGoogleSearch);
 
 function renderMapSearch() {
-  const query = mapWords($('map-search').value);
+  const searchText = $('map-search').value.trim();
+  const query = mapWords(searchText);
+  $('map-search-clear').hidden = !$('map-search').value;
   const category = Object.keys(mapCategories).find(key => mapCategories[key].test(query[0] || ''));
   const terms = category ? query.slice(1) : query;
   const exactName = query.join(' ');
@@ -244,7 +248,7 @@ function renderMapSearch() {
     }
     rows.push(place);
   }
-  atlasMap.setResults(rows, priority, Boolean(query.length || mapCategory));
+  atlasMap.setResults(rows, priority, Boolean(searchText || mapCategory), searchText);
   updateGoogleSearch();
   const notice = $('atlas-data-status');
   notice.replaceChildren();
@@ -726,10 +730,18 @@ for (const area of [$('map-sheet-grip'), $('map-sheet-header'), sheet]) {
   area.addEventListener('touchcancel', () => { gesture = null; });
 }
 setMapSheet(true);
-$('map-search').addEventListener('input', () => {
+function applyMapSearch() {
   setMapSheet(true);
   atlasMap.clearSelection();
   renderMapSearch();
+}
+
+$('map-search').addEventListener('input', applyMapSearch);
+$('map-search-clear').addEventListener('click', () => {
+  const search = $('map-search');
+  search.value = '';
+  search.focus();
+  applyMapSearch();
 });
 $('locate-atlas').addEventListener('click', () => {
   showMapTab('search');
@@ -738,12 +750,8 @@ $('locate-atlas').addEventListener('click', () => {
 for (const chip of document.querySelectorAll('[data-map-category]')) {
   chip.addEventListener('click', () => {
     const key = chip.dataset.mapCategory === mapCategory ? '' : chip.dataset.mapCategory;
-    const [word] = mapWords($('map-search').value);
-    if (Object.values(mapCategories).some(pattern => pattern.test(word || ''))) $('map-search').value = '';
     setMapCategory(key);
-    setMapSheet(true);
-    atlasMap.clearSelection();
-    renderMapSearch();
+    applyMapSearch();
     if (Object.hasOwn(cityCategories, key)) atlasMap.frameResults();
     updateGoogleSearch();
   });
