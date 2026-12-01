@@ -129,7 +129,15 @@ body[data-page="atlas"] > :is(header, footer, .mobile-nav) { display: none; }
 #map-sheet-content { overflow: auto; overscroll-behavior: contain; margin-block-start: .35rem; }
 .map-secondary { overflow: auto; overscroll-behavior: contain; }
 #map-viewport { margin-block-end: .35rem; }
-.map-search input { width: 100%; border-radius: 1rem; padding: .65rem 1rem; }
+.map-search { position: relative; }
+.map-search input { width: 100%; border-radius: 1rem; padding: .65rem 1rem; padding-inline-end: 3rem; }
+.map-search input::-webkit-search-cancel-button { display: none; }
+#map-search-clear {
+  position: absolute; inset-inline-end: .3rem; inset-block: .2rem;
+  inline-size: 2.5rem; padding: 0; border: 0; background: transparent;
+  font-size: 1.4rem; line-height: 1;
+}
+#atlas-list-title { overflow-wrap: anywhere; }
 .map-categories { display: flex; gap: .45rem; overflow-x: auto; padding: .45rem .15rem .25rem; }
 .map-categories button { flex: none; border-radius: 2rem; padding: .28rem .85rem; }
 .map-categories button[aria-pressed="true"], #map-viewport[aria-pressed="true"] { background: var(--hero); color: var(--hero-text); }
