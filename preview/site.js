@@ -7,7 +7,7 @@ let places = [], page = 1, selected, fileRequest = 0;
 let initialized = false, loading = false, route = 'home';
 let placesById = new Map();
 const sections = {home:'home', atlas:'atlas', listing:'catalog', trails:'catalog', place:'detail'};
-const titles = {home:'دليل السياحة | خريطة طلال ال علي وخريطة حائل', atlas:'خريطة حائل · دليل السياحة', listing:'أماكن حائل · دليل السياحة', trails:'مسارات حائل · دليل السياحة'};
+const titles = {home:document.title, atlas:'خريطة حائل · دليل السياحة', listing:'أماكن حائل · دليل السياحة', trails:'مسارات حائل · دليل السياحة'};
 let mapTab = 'search', mapCategory = '';
 const mapTabTitles = {search: titles.atlas, saved: 'المحفوظات · دليل السياحة',
   contribute: 'المساهمات · دليل السياحة', more: 'المزيد · دليل السياحة'};
