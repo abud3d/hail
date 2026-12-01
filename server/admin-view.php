@@ -70,11 +70,11 @@ if ($view === 'stats') {
 <html lang="ar" dir="rtl">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title><?=e($title)?> · إدارة دليل السياحة والكشتات</title>
-<link rel="stylesheet" href="./admin.css?v=0.3.12">
+<link rel="stylesheet" href="./admin.css?v=0.3.13">
 <?php if ($showCatalogData): ?>
-<script defer src="./data.js"></script><script defer src="./city-data.js?v=0.3.12"></script>
-<script defer src="./catalog-data.js?v=0.3.12"></script>
-<script defer src="./admin-catalog.js?v=0.3.12"></script>
+<script defer src="./regions.js?v=0.3.13"></script><script defer src="./data.js"></script><script defer src="./city-data.js?v=0.3.13"></script>
+<script defer src="./natural-places.js?v=0.3.13"></script><script defer src="./catalog-data.js?v=0.3.13"></script>
+<script defer src="./admin-catalog.js?v=0.3.13"></script>
 <?php endif; ?></head>
 <body class="admin-page">
 <div class="admin-shell">
@@ -89,6 +89,7 @@ if ($view === 'stats') {
 </aside>
 <main class="admin-main">
   <div class="admin-page-head"><div><h1><?=e($title)?></h1><p><?=e($intro)?></p></div>
+  <?php if ($showCatalogData): ?><label>منطقة الخريطة<select data-region-picker><option>حائل</option></select></label><?php endif; ?>
   <?php if ($view === 'places'): ?><a class="admin-primary" href="<?=e(adminUrl('add-place'))?>">إضافة مكان</a><?php endif; ?>
   </div>
   <?php if (($_GET['saved'] ?? '') === '1'): ?><p class="admin-notice" role="status">تم حفظ التغييرات.</p><?php endif; ?>
@@ -135,6 +136,7 @@ if ($view === 'stats') {
 <form method="post">
 <input type="hidden" name="csrf" value="<?=e($csrf)?>"><input type="hidden" name="id" value="<?=e($row['id'])?>">
 <label>الاسم<input name="name" required maxlength="80" value="<?=e($row['name'])?>"></label>
+<label>المنطقة<select name="region"><?php foreach (MAP_REGIONS as $key=>$label): ?><option value="<?=e($key)?>"<?= $row['region'] === $key ? ' selected' : '' ?>><?=e($label)?></option><?php endforeach; ?></select></label>
 <label>القسم<input name="category" list="category-options" maxlength="60" value="<?=e($row['category'])?>"></label>
 <label>خط العرض<input name="lat" type="number" min="-90" max="90" step="any" required value="<?=e($point[1])?>"></label>
 <label>خط الطول<input name="lon" type="number" min="-180" max="180" step="any" required value="<?=e($point[0])?>"></label>
@@ -155,6 +157,7 @@ if ($view === 'stats') {
 <form method="post">
 <input type="hidden" name="csrf" value="<?=e($csrf)?>"><input type="hidden" name="op" value="place">
 <label>الاسم<input name="name" required maxlength="80"></label>
+<label>المنطقة<select name="region"><?php foreach (MAP_REGIONS as $key=>$label): ?><option value="<?=e($key)?>"<?= ($_GET['region'] ?? 'hail') === $key ? ' selected' : '' ?>><?=e($label)?></option><?php endforeach; ?></select></label>
 <label>القسم<input name="category" list="category-options" maxlength="60"></label>
 <label>خط العرض<input name="lat" type="number" min="-90" max="90" step="any" required></label>
 <label>خط الطول<input name="lon" type="number" min="-180" max="180" step="any" required></label>

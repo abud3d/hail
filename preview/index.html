@@ -27,13 +27,15 @@
   "description": "دليل سياحي بخريطة تفاعلية، يبدأ بمعالم حائل وشعبانها وفياضها وعيونها وجبالها ونفودها ومساراتها."
 }
 </script>
-<link rel="stylesheet" href="./site.css?v=0.3.12">
+<link rel="stylesheet" href="./site.css?v=0.3.13">
 <script defer src="./data.js"></script>
-<script defer src="./atlas.js?v=0.3.12"></script>
+<script defer src="./atlas.js?v=0.3.13"></script>
 <script defer src="./city-data.js?v=0.3.4"></script>
-<script defer src="./community-client.js?v=0.3.12"></script>
-<script defer src="./catalog-data.js?v=0.3.12"></script>
-<script defer src="./site.js?v=0.3.12"></script>
+<script defer src="./natural-places.js?v=0.3.13"></script>
+<script defer src="./community-client.js?v=0.3.13"></script>
+<script defer src="./catalog-data.js?v=0.3.13"></script>
+<script defer src="./regions.js?v=0.3.13"></script>
+<script defer src="./site.js?v=0.3.13"></script>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./app-icon-192.png">
 <meta name="theme-color" content="#124c45">
@@ -48,7 +50,7 @@
     <div class="home-hero-copy">
       <p class="eyebrow">خريطة طلال ال علي</p>
       <h1 id="home-title" data-site-content="home_title">دليل السياحة والكشتات</h1>
-      <p data-site-content="home_intro">من شعبان حائل وجبالها إلى النفود والمسارات البرية. اعثر على وجهتك على الخريطة، واحفظ أماكنك، وخطّط لرحلتك.</p>
+      <p data-site-content="home_intro">من الشعبان والجبال إلى النفود والمسارات البرية. اعثر على وجهتك على الخريطة، واحفظ أماكنك، وخطّط لرحلتك.</p>
       <div class="tools hero-actions">
         <a class="primary" href="#atlas">افتح خريطة حائل</a>
         <a href="./tourism.html">دليل حائل السياحي</a>
@@ -56,6 +58,8 @@
       </div>
     </div>
     <form class="home-search" action="./" method="get">
+      <label>منطقة الخريطة<select data-region-picker aria-label="منطقة الخريطة"><option>حائل</option></select></label>
+      <input type="hidden" name="region" data-region-input disabled>
       <label for="home-search">أين تريد الذهاب؟</label>
       <div class="home-search-fields">
         <input id="home-search" name="map-search" type="search" maxlength="190" placeholder="مثال: شعيب العشيش أو قصر القشلة" required>
@@ -103,7 +107,7 @@
     </section>
   </section>
   <section class="home-directory" aria-labelledby="hail-destinations">
-    <div class="section-head"><h2 id="hail-destinations">استكشف حائل</h2><a href="#listing">جميع الأماكن</a></div>
+    <div class="section-head"><h2 id="hail-destinations">استكشف <span data-region-name>حائل</span></h2><a href="#listing">جميع الأماكن</a></div>
     <div class="home-category-grid">
       <a href="./?category=valleys#atlas"><strong>الشعبان</strong><span>الشعاب والأودية</span></a>
       <a href="./?category=faydat#atlas"><strong>الفياض</strong><span>الفياض في منطقة حائل</span></a>
@@ -124,7 +128,7 @@
   </section>
 </section>
 <section id="atlas" aria-labelledby="atlas-title" hidden>
-  <h1 id="atlas-title" class="sr-only">خريطة حائل</h1>
+  <h1 id="atlas-title" class="sr-only">خريطة <span data-region-name>حائل</span></h1>
   <div id="atlas-view">
     <div class="map-driving-surface">
     <div id="atlas-tiles" aria-hidden="true"></div>
@@ -152,11 +156,15 @@
   <div id="map-note-pick-banner" hidden>اضغط على الخريطة لاختيار موقع المساهمة. <button id="map-note-pick-cancel" type="button">إلغاء</button></div>
   <div id="map-search-panel" aria-labelledby="atlas-title">
     <div class="map-search-tools">
+      <div class="map-query-row">
+      <label class="map-region"><span class="sr-only">منطقة الخريطة</span><select data-region-picker aria-label="منطقة الخريطة"><option>حائل</option></select></label>
       <div class="map-search">
-        <label class="sr-only" for="map-search">البحث في خريطة حائل</label>
+        <label class="sr-only" for="map-search">البحث في الخريطة</label>
         <input id="map-search" type="search" maxlength="190" autocomplete="off" placeholder="بحث موقع او تصنيف .. ابودعد">
         <button id="map-search-clear" type="button" aria-label="مسح عبارة البحث" hidden>×</button>
       </div>
+      </div>
+      <p id="atlas-region-status" role="status"></p>
       <div class="map-categories" aria-label="التصنيفات تحت البحث">
         <button type="button" data-map-category="" aria-pressed="true">الكل</button>
         <button type="button" data-map-category="faydat" aria-pressed="false">فياض</button>
@@ -256,7 +264,7 @@
       <a href="#listing"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5h14M6 12h14M6 19h14M3 5h.01M3 12h.01M3 19h.01"/></svg>الأماكن وأدوات البيانات</a>
       <a href="#trails"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 18 5-7 4 3 6-8"/><circle cx="19" cy="5" r="2"/></svg>المسارات</a>
       <a href="./tourism.html"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v15m0-14C9 3 6 3 3 4v14c3-1 6-1 9 2 3-3 6-3 9-2V4c-3-1-6-1-9 2Z"/></svg>دليل حائل السياحي</a>
-      <a href="./trip.html"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20v-2a5 5 0 0 1 10 0v2m2-5a4 4 0 0 1 6 3v2"/></svg>الرحلات الجماعية</a>
+      <a href="./trip.html" data-region-link><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20v-2a5 5 0 0 1 10 0v2m2-5a4 4 0 0 1 6 3v2"/></svg>الرحلات الجماعية</a>
       <button type="button" data-map-service="saved"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v16l-6-4-6 4Z"/></svg>المحفوظات</button>
       <button type="button" data-map-service="contribute"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14v11H9l-4 4Z"/><path d="M9 9h6m-6 3h4"/></svg>المساهمات</button>
     </div>
@@ -289,14 +297,14 @@
     <button type="button" data-map-tab="contribute"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14v11H9l-4 4Z"/><path d="M9 9h6m-6 3h4"/></svg>المساهمات</button>
     <button type="button" data-map-tab="more"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h1m6 0h1m6 0h1"/></svg>المزيد</button>
   </nav>
-  <footer class="map-footer"><span><bdi data-site-content="footer">© 2026 Talal Aalali</bdi></span><span>الإصدار <bdi>v0.3.12</bdi></span></footer>
+  <footer class="map-footer"><span><bdi data-site-content="footer">© 2026 Talal Aalali</bdi></span><span>الإصدار <bdi>v0.3.13</bdi></span></footer>
 </section>
 <section id="catalog" aria-labelledby="listing" hidden>
   <div class="section-head"><h2 id="listing">المواقع والمسارات</h2>
   <details class="data-tools">
     <summary>أدوات البيانات</summary>
     <div class="tools">
-      <button id="load-source" type="button">إعادة تحميل بيانات حائل</button>
+      <button id="load-source" type="button">إعادة تحميل بيانات المنطقة</button>
       <label class="upload">فتح ملف KML أو JSON <input id="file" type="file" accept=".kml,.json,application/json,application/vnd.google-earth.kml+xml"></label>
       <button id="export" type="button" disabled>تنزيل JSON</button>
       <a id="source-download" href="https://www.google.com/maps/d/kml?mid=18fBeGiAoVbLTGNcJoXR2NQUpuaInXepi&amp;forcekml=1" rel="noreferrer">تنزيل ملف الخريطة المصدر</a>
@@ -353,7 +361,7 @@
   <a href="#listing"><span aria-hidden="true">▤</span>الأماكن</a>
   <a href="#trails"><span aria-hidden="true">⌁</span>المسارات</a>
 </nav>
-<footer class="wrap site-footer"><span><bdi data-site-content="footer">© 2026 Talal Aalali</bdi></span><span>الإصدار <bdi>v0.3.12</bdi></span></footer>
+<footer class="wrap site-footer"><span><bdi data-site-content="footer">© 2026 Talal Aalali</bdi></span><span>الإصدار <bdi>v0.3.13</bdi></span></footer>
 <template id="place-reviews-template">
   <details class="place-reviews">
     <summary>التقييم والتعليقات <span class="review-summary"></span></summary>

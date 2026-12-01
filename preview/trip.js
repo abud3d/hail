@@ -4,7 +4,7 @@ const el = id => document.getElementById(id);
 const colors = ['#1757e6', '#b23b18', '#7850b1', '#08795e', '#a42f72', '#7a6320', '#285963', '#4c1680'];
 const format = new Intl.NumberFormat('ar-SA', {maximumFractionDigits: 1});
 const draft = [];
-const stopSource = 'https://www.google.com/maps/d/kml?mid=18fBeGiAoVbLTGNcJoXR2NQUpuaInXepi&forcekml=1';
+const stopSource = HailRegions.source;
 const previousLocations = new Map();
 let stopCandidate, catalogRequest, searchVersion = 0;
 let ownPosition, liveView = false, pickingOrigin = false, manualOrigin = null;

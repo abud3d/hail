@@ -534,3 +534,10 @@ body[data-trip-live] #trip-map-attribution { bottom: env(safe-area-inset-bottom)
     display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: .7rem;
   }
 }
+
+.map-query-row { display: flex; align-items: stretch; gap: .35rem; }
+.map-query-row .map-search { flex: 1; min-width: 0; }
+.map-region { pointer-events: auto; }
+.map-region select { padding: .22rem .45rem; font-size: .82rem; max-inline-size: 8rem; }
+#atlas-region-status { clear: both; margin: 0; }
+#atlas-region-status:not(:empty) { width: fit-content; background: var(--panel); padding: .2rem .45rem; border-radius: .4rem; }

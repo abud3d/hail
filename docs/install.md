@@ -11,10 +11,10 @@
 يتطلب البناء Python 3.8 أو أحدث. تُحفظ ملفات الأرشيف بصلاحية `644`.
 
 ```sh
-git clone --branch v0.3.12 https://github.com/abud3d/hail.git
+git clone --branch v0.3.13 https://github.com/abud3d/hail.git
 cd hail
-python3 deploy/package.py install tourism-guide-v0.3.12-install.zip
-python3 deploy/package.py update tourism-guide-v0.3.12-update.zip
+python3 deploy/package.py install tourism-guide-v0.3.13-install.zip
+python3 deploy/package.py update tourism-guide-v0.3.13-update.zip
 ```
 
 ## تثبيت جديد على Apache
@@ -32,3 +32,7 @@ python3 deploy/package.py update tourism-guide-v0.3.12-update.zip
 3. عند التراجع، أعد نسخ ملفات الإصدار السابق من النسخة الاحتياطية. احتفظ بقاعدة البيانات الحالية إذا اقتصر الخلل على الواجهة. استعادة لقطة قاعدة البيانات القديمة تستلزم قرارًا مستقلًا لأنها تستبدل البيانات التي كُتبت بعد أخذها.
 
 لاختبار PHP محليًا دون Apache استخدم المسار المعزول في [تشغيل الرحلات الجماعية](group-trips.md). الاستضافة الثابتة تعرض الواجهة، بينما تتطلب الرحلات والتقييمات المشتركة تشغيل PHP.
+
+## اختيار المنطقة
+
+تبدأ الخريطة بحائل. اختَر منطقة من الرئيسية أو الخريطة لتُحمّل من المصدر عند الطلب. روابط المصدر من [Desert Maps](https://sites.google.com/view/desertmaps/home)، وملفات KML تبقى لدى المصدر. تشمل حائل بيانات المدينة ودفعة المعالم الطبيعية المدمجة. تُنسب المقترحات الجديدة إلى المنطقة المختارة، وتبقى المقترحات السابقة في حائل. يمكن للوحة الإدارة استعراض كتالوج كل منطقة، واختيار منطقة المكان عند الإضافة أو المراجعة.

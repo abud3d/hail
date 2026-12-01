@@ -1,0 +1,53 @@
+'use strict';
+
+const HailRegions = (() => {
+  const maps = {
+    hail:['حائل','18fBeGiAoVbLTGNcJoXR2NQUpuaInXepi',[41.69,27.52]],
+    riyadh:['الرياض','1zDvUx5fza1RvGTDpoDrx2YeMRrmvbNKe',[46.68,24.71]],
+    qassim:['القصيم','1uife5mhtb6LyfjWfsSSEk6wuq-R1Nkcq',[43.98,26.36]],
+    makkah:['مكة المكرمة','1RAERgQNPG6IWwKkK3svbmQNOh8moerCW',[39.83,21.42]],
+    northern:['الحدود الشمالية','1Ca79X7Y82zn1FWqZlJlgtxaCc4VSD1_X',[41.04,30.99]],
+    madinah:['المدينة المنورة','1nB9BEpJwKrBUpNZl0r81Nw8dbLfQhUiw',[39.61,24.47]],
+    asir:['عسير','1Ph5YSXGpngGB61eOnlD-5u0LdtBsQN-N',[42.51,18.22]],
+    bahah:['الباحة','1_Mwi6VATi5tWg-UoFsxnVEjdSbiHXNnU',[41.47,20.01]],
+    tabuk:['تبوك','1ex2Fz9YoPgxm5W0WiEJ7GU6HYDhSnVdJ',[36.57,28.38]],
+    jawf:['الجوف','1HqaIi2Hp02lQelti20ago_cgtA7fMUcs',[40.21,29.97]],
+    najran:['نجران','1WsNswtQtjCouYxJC_7RsdIvwoM_5K30C',[44.13,17.49]],
+    eastern:['الشرقية','1SPQZ7GkcngMUjwMhYqrw-ANgddZrY7y6',[50.10,26.42]],
+    jazan:['جازان','12vYaqBx9aijU5r-cIR7NUwNv-xAHafaw',[42.55,16.89]]
+  };
+  const requested = new URLSearchParams(location.search).get('region');
+  const key = Object.hasOwn(maps,requested) ? requested : 'hail';
+  const [name,mid,point] = maps[key];
+  const source = 'https://www.google.com/maps/d/kml?' + new URLSearchParams({mid,forcekml:'1'});
+
+  function scoped(address) {
+    const url = new URL(address,location.href);
+    if (key !== 'hail') url.searchParams.set('region',key);
+    return url.href;
+  }
+
+  for (const select of document.querySelectorAll('[data-region-picker]')) {
+    select.replaceChildren(...Object.entries(maps).map(([id,[label]])=>new Option(label,id)));
+    select.value = key;
+    select.addEventListener('change',()=>{
+      const next = new URL(location.href);
+      for (const filter of ['map-search','category','place','page','saved','view']) {
+        if (filter !== 'view' || next.searchParams.get('action') !== 'admin') next.searchParams.delete(filter);
+      }
+      if (select.value === 'hail') next.searchParams.delete('region');
+      else next.searchParams.set('region',select.value);
+      if (next.hash.startsWith('#place/')) next.hash = '#atlas';
+      location.assign(next);
+    });
+  }
+  for (const link of document.querySelectorAll('[data-region-link], .home-category-grid a')) {
+    link.href = scoped(link.href);
+  }
+  for (const nameField of document.querySelectorAll('[data-region-name]')) nameField.textContent = name;
+  for (const input of document.querySelectorAll('[data-region-input]')) {
+    input.value = key;
+    input.disabled = key === 'hail';
+  }
+  return {key,name,source,point,scoped};
+})();

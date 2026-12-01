@@ -26,7 +26,7 @@ const HailCatalog = (() => {
     return (first >>> 0).toString(36) + '-' + (second >>> 0).toString(36);
   }
 
-  function addCityPlaces(base, managedPlaces = []) {
+  function addCityPlaces(base, managedPlaces, includeHail) {
     const combined = base.map(place => ({...place, categories: [...place.categories]}));
     const byName = new Map();
     for (const place of combined) {
@@ -36,8 +36,8 @@ const HailCatalog = (() => {
       previous.push(place);
       byName.set(key, previous);
     }
-    const cityPoints = typeof hailCityPoints === 'undefined' ? [] : hailCityPoints;
-    const verifiedPoints = typeof hailVerifiedPoints === 'undefined' ? [] : hailVerifiedPoints;
+    const cityPoints = !includeHail || typeof hailCityPoints === 'undefined' ? [] : hailCityPoints;
+    const verifiedPoints = !includeHail || typeof hailVerifiedPoints === 'undefined' ? [] : hailVerifiedPoints;
     for (const [category, name, lon, lat, aliases] of [...cityPoints, ...verifiedPoints]) {
       const key = HailData.normalize(name);
       const matches = byName.get(key) || [];
@@ -54,6 +54,19 @@ const HailCatalog = (() => {
       matches.push(place);
       byName.set(key, matches);
     }
+    const existingNames = new Set(combined.map(place => mapWords(place.name).join(' ').replace(/ة/gu, 'ه')));
+    if (includeHail && typeof hailNaturalPlaces !== 'undefined') {
+      for (const [category, name, lon, lat, source] of hailNaturalPlaces) {
+        const key = mapWords(name).join(' ').replace(/ة/gu, 'ه');
+        if (existingNames.has(key)) continue;
+        existingNames.add(key);
+        const attribution = source === 'OSM' ? 'OpenStreetMap' : 'GeoNames';
+        combined.push({
+          name, type: 'Point', coordinates: [[lon, lat]], categories: [naturalCategoryLabels[category]],
+          description: 'المصدر: ' + attribution + (category === 'faydat' ? ' · تصنيف مبدئي بحسب الاسم.' : '')
+        });
+      }
+    }
     for (const item of managedPlaces) {
       combined.push({name:item.name, managedId:Number(item.id), type:'Point', coordinates:[item.point],
         categories:[item.category || 'أماكن مضافة'], description:item.note});
@@ -64,8 +77,8 @@ const HailCatalog = (() => {
 
   const collator = new Intl.Collator('ar',{numeric:true});
 
-  function prepare(base, managed, edits = {}) {
-    const places = addCityPlaces(base,managed).sort((a,b)=>collator.compare(a.name,b.name));
+  function prepare(base, managed, edits = {}, includeHail = true) {
+    const places = addCityPlaces(base,managed,includeHail).sort((a,b)=>collator.compare(a.name,b.name));
     const seen = new Set();
     for (const place of places) {
       place.search = HailData.normalize(place.name);

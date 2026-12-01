@@ -13,6 +13,15 @@ const CATEGORY_METRICS = ['all'=>'الكل','dunes'=>'نفود','faydat'=>'في�
     'parks'=>'الحدائق','landmarks'=>'المعالم','lodging'=>'السكن','health'=>'الصحة','shopping'=>'التسوق',
     'restaurants'=>'المطاعم','cafes'=>'المقاهي','valleys'=>'شعيب','mountains'=>'جبال','trails'=>'مسارات','hills'=>'التلال','natural'=>'معالم طبيعية أخرى'];
 
+const MAP_REGIONS = ['hail'=>'حائل','riyadh'=>'الرياض','qassim'=>'القصيم','makkah'=>'مكة المكرمة',
+    'northern'=>'الحدود الشمالية','madinah'=>'المدينة المنورة','asir'=>'عسير','bahah'=>'الباحة',
+    'tabuk'=>'تبوك','jawf'=>'الجوف','najran'=>'نجران','eastern'=>'الشرقية','jazan'=>'جازان'];
+
+function mapRegion(mixed $value): string {
+    if (!is_string($value) || !isset(MAP_REGIONS[$value])) fail(422,'اختر منطقة صحيحة.');
+    return $value;
+}
+
 function communitySchema(PDO $db): void {
     $db->exec(<<<'SQL'
         ALTER TABLE place_comments ADD COLUMN status TEXT NOT NULL DEFAULT 'approved';
@@ -85,7 +94,7 @@ function guardCommunity(PDO $db, array $input): void {
 }
 
 function publicCommunity(PDO $db): array {
-    $places = query($db, "SELECT id,name,note,point,category FROM place_proposals WHERE status='approved' ORDER BY id")->fetchAll();
+    $places = query($db, "SELECT id,name,note,point,category,region FROM place_proposals WHERE status='approved' ORDER BY id")->fetchAll();
     foreach ($places as &$place) $place['point'] = json_decode($place['point'], true, flags: JSON_THROW_ON_ERROR);
     unset($place);
     $settings = array_column(query($db, "SELECT key,value FROM community_settings WHERE key<>'secret'")->fetchAll(), 'value', 'key');
@@ -96,6 +105,8 @@ function publicCommunity(PDO $db): array {
 }
 
 function adminUrl(string $view, array $params = []): string {
+    $region = $_GET['region'] ?? '';
+    if (is_string($region) && isset(MAP_REGIONS[$region]) && $region !== 'hail') $params += ['region'=>$region];
     return '?'.http_build_query(['action'=>'admin','view'=>$view]+$params);
 }
 
@@ -130,18 +141,19 @@ function admin(PDO $db, string $state, string $method): never {
             $title = cleanText($_POST['name'] ?? null,80);
             $note = trim((string)($_POST['note'] ?? ''));
             $category = trim((string)($_POST['category'] ?? ''));
+            $region = mapRegion($_POST['region'] ?? 'hail');
             if ($note !== '') $note = cleanText($note,500);
             if ($category !== '') $category = cleanText($category,60);
             if ($id) {
                 $status = $_POST['status'] ?? '';
                 if (!in_array($status,['','approved','rejected'],true)) fail(422,'حالة المراجعة غير صالحة.');
-                query($db,"UPDATE place_proposals SET name=?,note=?,point=?,category=?,status=COALESCE(NULLIF(?,''),status) WHERE id=?",
-                    [$title,$note,encode($point),$category,$status,$id]);
+                query($db,"UPDATE place_proposals SET name=?,note=?,point=?,category=?,region=?,status=COALESCE(NULLIF(?,''),status) WHERE id=?",
+                    [$title,$note,encode($point),$category,$region,$status,$id]);
             } else {
                 $author = hash('sha256','hail-local-admin');
                 query($db,'INSERT OR IGNORE INTO review_users VALUES (?)',[$author]);
-                query($db,"INSERT INTO place_proposals(author,name,note,point,created,status,category) VALUES (?,?,?,?,?,'approved',?)",
-                    [$author,$title,$note,encode($point),time(),$category]);
+                query($db,"INSERT INTO place_proposals(author,name,note,point,created,status,category,region) VALUES (?,?,?,?,?,'approved',?,?)",
+                    [$author,$title,$note,encode($point),time(),$category,$region]);
             }
         } elseif ($op === 'catalog-edit') {
             $place = placeId($_POST['place'] ?? null);

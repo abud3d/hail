@@ -3,7 +3,7 @@
 (() => {
   const get = id => document.getElementById(id);
   const collator = new Intl.Collator('ar',{numeric:true});
-  const source = 'https://www.google.com/maps/d/kml?mid=18fBeGiAoVbLTGNcJoXR2NQUpuaInXepi&forcekml=1';
+  const source = HailRegions.source;
   const params = new URLSearchParams(location.search);
   const editor = get('catalog-editor');
   const form = editor?.querySelector('form');
@@ -32,7 +32,7 @@
       field.required = point;
     }
     if (point) [form.elements.lon.value,form.elements.lat.value] = place.coordinates[0];
-    get('catalog-map-link').href = './#place/' + encodeURIComponent(place.id);
+    get('catalog-map-link').href = HailRegions.scoped('./#place/' + encodeURIComponent(place.id));
     if (focus) {
       editor.scrollIntoView({block:'start'});
       form.elements.name.focus({preventScroll:true});
@@ -67,7 +67,7 @@
         edit.type = 'button';
         edit.addEventListener('click',()=>showEditor(place,true));
       } else {
-        edit.href = '?action=admin&view=catalog&place=' + encodeURIComponent(place.id);
+        edit.href = HailRegions.scoped('?action=admin&view=catalog&place=' + encodeURIComponent(place.id));
       }
       action.append(edit);
       row.append(action);
@@ -76,7 +76,7 @@
   }
 
   function reload() {
-    catalog = HailCatalog.prepare(base,managed,edits);
+    catalog = HailCatalog.prepare(base,managed,edits,HailRegions.key === 'hail');
     const counts = new Map();
     for (const place of catalog) {
       if (onlySource && place.managedId) continue;
@@ -91,7 +91,7 @@
         const row = document.createElement('li');
         const link = document.createElement('a');
         const count = document.createElement('span');
-        link.href = '?action=admin&view=catalog&category=' + encodeURIComponent(name);
+        link.href = HailRegions.scoped('?action=admin&view=catalog&category=' + encodeURIComponent(name));
         link.textContent = name;
         count.textContent = (counts.get(name) || 0) + ' مكان';
         row.append(link,count);
@@ -135,7 +135,7 @@
   void fetch('./api.php?action=community',{signal:AbortSignal.timeout(9000)}).then(async response=>{
     if (!response.ok) throw new Error();
     const data = await response.json();
-    managed = data.places || [];
+    managed = (data.places || []).filter(place=>(place.region || 'hail') === HailRegions.key);
     edits = data.placeEdits || {};
     configuredCategories = data.categories || [];
     reload();

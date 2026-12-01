@@ -1,6 +1,6 @@
 'use strict';
 
-function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, nearbyPlaces, onSelect, onMapPoint, onRouteSelect} = {}) {
+function createAtlas({prefix = '', terrainLayer = false, initialCenter = [41.69,27.52], viewKey = "hail-map-view", isSaved, toggleSaved, nearbyPlaces, onSelect, onMapPoint, onRouteSelect} = {}) {
   const element = id => document.getElementById(prefix + id);
   const view = element('atlas-view');
   const canvas = element('atlas-points');
@@ -30,14 +30,14 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   const format = new Intl.NumberFormat('ar-SA', {maximumFractionDigits: 1});
   const listPage = 30;
   let position, selected, inView = [], shown = 0;
-  let center = project([41.69, 27.52]);
+  let center = project(initialCenter);
   let routePoints = [], routeAlternatives = [], routeHits = [], primaryPixels = [], routeProfile, routes = [], routeRequest = 0, savedView = '';
   let savedMarkers = null, searchView, watchId, following = false, heading = 0, rotation = 0, northUp = false;
   let compassActive = false, compassRequest = 0;
   const resultsFor = places => places.map(place => ({place, points: place.coordinates.map(project)}));
   if (!prefix) {
     try {
-      const last = JSON.parse(localStorage.getItem('hail-map-view'));
+      const last = JSON.parse(localStorage.getItem(viewKey));
       if (last?.center?.length === 2 && last.center.every(n => Number.isFinite(n) && n >= 0 && n <= 1) &&
           Number.isInteger(last.zoom) && last.zoom >= 1 && last.zoom <= 19) {
         center = last.center;
@@ -51,7 +51,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     const view = JSON.stringify({center, zoom});
     if (view === savedView) return;
     savedView = view;
-    try { localStorage.setItem('hail-map-view', view); } catch {}
+    try { localStorage.setItem(viewKey, view); } catch {}
   }
 
   function project([lon, lat]) {

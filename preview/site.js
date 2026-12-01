@@ -7,7 +7,7 @@ let places = [], page = 1, selected, fileRequest = 0;
 let initialized = false, loading = false, route = 'home';
 let placesById = new Map();
 const sections = {home:'home', atlas:'atlas', listing:'catalog', trails:'catalog', place:'detail'};
-const titles = {home:document.title, atlas:'خريطة حائل · دليل السياحة', listing:'أماكن حائل · دليل السياحة', trails:'مسارات حائل · دليل السياحة'};
+const titles = {home:document.title, atlas:'خريطة ' + HailRegions.name + ' · دليل السياحة', listing:'أماكن ' + HailRegions.name + ' · دليل السياحة', trails:'مسارات ' + HailRegions.name + ' · دليل السياحة'};
 let mapTab = 'search', mapCategory = '';
 const mapTabTitles = {search: titles.atlas, saved: 'المحفوظات · دليل السياحة',
   contribute: 'المساهمات · دليل السياحة', more: 'المزيد · دليل السياحة'};
@@ -34,7 +34,8 @@ const notes = readLocalList('hail-map-notes').filter(item => typeof item === 'st
   item && typeof item.text === 'string' && Array.isArray(item.point) && item.point.length === 2 &&
   item.point.every(Number.isFinite) && Number.isFinite(item.time));
 let notePoint, pickingNote = false;
-const atlasMap = createAtlas({isSaved: id => savedPlaces.has(id), toggleSaved, nearbyPlaces: () => places, onSelect: renderSelectedCard, onMapPoint(point) {
+const atlasMap = createAtlas({initialCenter:HailRegions.point,
+  viewKey:HailRegions.key === 'hail' ? 'hail-map-view' : 'hail-map-view-' + HailRegions.key, isSaved: id => savedPlaces.has(id), toggleSaved, nearbyPlaces: () => places, onSelect: renderSelectedCard, onMapPoint(point) {
   if (!pickingNote) return false;
   pickingNote = false;
   setNotePoint(point);
@@ -330,7 +331,7 @@ function render() {
   const rows = places.filter(place => (!search || place.search.includes(search) || place.aliasSearch.includes(search)) &&
     (!category || place.categories.includes(category)) && (!type || type === place.type));
   const trails = route === 'trails';
-  $('listing').textContent = trails ? 'مسارات حائل' : 'أماكن حائل';
+  $('listing').textContent = (trails ? 'مسارات ' : 'أماكن ') + HailRegions.name;
   $('catalog-intro').textContent = trails
     ? 'تصفّح المسارات، واعرض شكلها وطولها التقريبي.'
     : 'ابحث عن مكان بالاسم أو تصفّح الأماكن حسب القسم.';
@@ -366,7 +367,7 @@ function render() {
 
 function load(data) {
   baseData = data;
-  places = HailCatalog.prepare(data.places,managedPlaces,placeEdits);
+  places = HailCatalog.prepare(data.places,managedPlaces,placeEdits,HailRegions.key === 'hail');
   placesById = new Map(places.map(place=>[place.id,place]));
   atlasMap.setResults(places);
   const categories = [...new Set([...places.flatMap(place => place.categories), ...managedCategories])].sort(collator.compare);
@@ -584,6 +585,7 @@ function showImport(data) {
   initialized = true;
   loading = false;
   load(data);
+  $('atlas-region-status').textContent = '';
   if (route === 'atlas' && mapTab === 'contribute' && communityItems.length) renderCommunity();
   const format = number => number.toLocaleString('ar-SA-u-nu-arab');
   $('status').textContent = `تم تحميل ${format(data.places.length)} سجلًا · دُمج ${format(data.merged)} · تعذرت قراءة ${format(data.skipped)}.`;
@@ -595,9 +597,9 @@ async function loadSource() {
   if (route === 'atlas') renderMapSearch();
   const button = $('load-source');
   button.disabled = true;
-  $('status').textContent = 'يجري جلب بيانات حائل من الخريطة الأصلية…';
+  $('status').textContent = 'يجري جلب بيانات ' + HailRegions.name + ' من الخريطة الأصلية…';
   try {
-    const source = $('source-download').href;
+    const source = HailRegions.source;
     const response = await fetch(source, {credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000)});
     if (!response.ok) throw new Error();
     const file = await response.blob();
@@ -609,6 +611,7 @@ async function loadSource() {
       loading = false;
       initialized = true;
       if (route === 'place' || route === 'atlas') renderRoute();
+      $('atlas-region-status').textContent = 'تعذّر تحميل بيانات ' + HailRegions.name + '؛ حاول مجددًا من أدوات البيانات.';
       $('status').textContent = 'تعذر جلب بيانات الخريطة. افتح أدوات البيانات لإعادة المحاولة أو لاختيار الملف من جهازك.';
       document.querySelector('.data-tools').open = true;
     }
@@ -617,6 +620,7 @@ async function loadSource() {
   }
 }
 
+$('source-download').href = HailRegions.source;
 $('load-source').addEventListener('click', loadSource);
 function focusPlace(place) {
   $('search').value = '';
@@ -797,7 +801,7 @@ $('map-note-form').addEventListener('submit', async event => {
     const snapshot = await HailCommunity.get();
     const response = await fetch('./api.php?action=proposal', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({name, note, point:notePoint, proof:snapshot?.proof,
+      body:JSON.stringify({name, note, point:notePoint, region:HailRegions.key, proof:snapshot?.proof,
         website:form.elements.website.value, ...contact}), signal:AbortSignal.timeout(12000)
     });
     if (!response.ok) throw new Error((await response.json()).error || 'تعذّر إرسال الاقتراح.');
@@ -833,7 +837,7 @@ if (/^https?:$/.test(location.protocol)) {
   void HailCommunity.get().then(data => {
     if (!data) return;
     placeEdits = data.placeEdits || {};
-    managedPlaces = Array.isArray(data.places) ? data.places : [];
+    managedPlaces = Array.isArray(data.places) ? data.places.filter(place=>(place.region || 'hail') === HailRegions.key) : [];
     managedCategories = Array.isArray(data.categories) ? data.categories : [];
     const chips = document.querySelector('.map-categories');
     for (const category of managedCategories) {
@@ -845,7 +849,7 @@ if (/^https?:$/.test(location.protocol)) {
       chips.append(chip);
       const link = document.createElement('a');
       const label = document.createElement('strong');
-      link.href = './?' + new URLSearchParams({category:chip.dataset.mapCategory}) + '#atlas';
+      link.href = HailRegions.scoped('./?' + new URLSearchParams({category:chip.dataset.mapCategory}) + '#atlas');
       label.textContent = category;
       link.append(label);
       document.querySelector('.home-category-grid').append(link);

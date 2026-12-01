@@ -250,6 +250,19 @@ try {
             throw $error;
         }
     }
+    if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 6) {
+        $db->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 6) {
+                $db->exec("ALTER TABLE place_proposals ADD COLUMN region TEXT NOT NULL DEFAULT 'hail'");
+                $db->exec('PRAGMA user_version=6');
+            }
+            $db->exec('COMMIT');
+        } catch (Throwable $error) {
+            $db->exec('ROLLBACK');
+            throw $error;
+        }
+    }
     $action = $_GET['action'] ?? '';
     $method = $_SERVER['REQUEST_METHOD'];
     if ($method === 'GET' && $action === 'stream') streamTrip($db, $state, member($db));
@@ -303,8 +316,9 @@ try {
         $point = coordinates($input['point'] ?? null);
         [$displayName,$email] = contributionContact($input);
         $author = reviewUser($db, true);
-        query($db, 'INSERT INTO place_proposals (author,name,note,point,created,display_name,contact_email) VALUES (?,?,?,?,?,?,?)',
-            [$author, $name, $note, encode($point), time(), $displayName, $email]);
+        $region = mapRegion($input['region'] ?? 'hail');
+        query($db, 'INSERT INTO place_proposals (author,name,note,point,created,display_name,contact_email,region) VALUES (?,?,?,?,?,?,?,?)',
+            [$author, $name, $note, encode($point), time(), $displayName, $email, $region]);
         reply(['ok' => true], 201);
     }
 
