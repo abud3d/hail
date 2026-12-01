@@ -54,19 +54,6 @@ const HailCatalog = (() => {
       matches.push(place);
       byName.set(key, matches);
     }
-    const existingNames = new Set(combined.map(place => mapWords(place.name).join(' ').replace(/ة/gu, 'ه')));
-    if (typeof hailNaturalPlaces !== 'undefined') {
-      for (const [category, name, lon, lat, source] of hailNaturalPlaces) {
-        const key = mapWords(name).join(' ').replace(/ة/gu, 'ه');
-        if (existingNames.has(key)) continue;
-        existingNames.add(key);
-        const attribution = source === 'OSM' ? 'OpenStreetMap' : 'GeoNames';
-        combined.push({
-          name, type: 'Point', coordinates: [[lon, lat]], categories: [naturalCategoryLabels[category]],
-          description: 'المصدر: ' + attribution + (category === 'faydat' ? ' · تصنيف مبدئي بحسب الاسم.' : '')
-        });
-      }
-    }
     for (const item of managedPlaces) {
       combined.push({name:item.name, managedId:Number(item.id), type:'Point', coordinates:[item.point],
         categories:[item.category || 'أماكن مضافة'], description:item.note});
