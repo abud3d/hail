@@ -432,3 +432,13 @@ button .ui-icon:not(:only-child) { margin-inline-end: .35rem; }
   .home-hero { grid-template-columns: 1fr; }
   .home-category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+#install-help {
+  max-inline-size: min(25rem, 90vw);
+  padding: 1.25rem;
+  color: inherit;
+  background: Canvas;
+  border: 1px solid GrayText;
+  border-radius: 1rem;
+}
+#install-help::backdrop { background: rgb(0 0 0 / .45); }

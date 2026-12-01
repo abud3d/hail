@@ -235,9 +235,9 @@ function renderMapSearch() {
   for (const place of places) {
     if (!matchesMapCategory(place, mapCategory) || !matchesMapCategory(place, category)) continue;
     if (terms.length) {
-      const direct = place.search.includes(partialName);
+      const direct = place.search.includes(partialName) || place.aliasSearch.includes(partialName);
       if (!direct && !terms.every(term => place.mapWords.some(word => similarWord(term, word)))) continue;
-      priority.set(place, place.search === exactName ? 0 : direct ? 1 : 2);
+      priority.set(place, (place.search === exactName || place.aliasSearch === exactName) ? 0 : direct ? 1 : 2);
     }
     rows.push(place);
   }
@@ -306,7 +306,7 @@ function render() {
   const search = HailData.normalize($('search').value);
   const category = $('category').value;
   const type = route === 'trails' ? 'LineString' : $('type').value;
-  const rows = places.filter(place => (!search || place.search.includes(search)) &&
+  const rows = places.filter(place => (!search || place.search.includes(search) || place.aliasSearch.includes(search)) &&
     (!category || place.categories.includes(category)) && (!type || type === place.type));
   const trails = route === 'trails';
   $('listing').textContent = trails ? 'مسارات حائل' : 'أماكن حائل';
@@ -354,7 +354,8 @@ function addCityPlaces(base) {
     byName.set(key, previous);
   }
   const cityPoints = typeof hailCityPoints === 'undefined' ? [] : hailCityPoints;
-  for (const [category, name, lon, lat] of cityPoints) {
+  const verifiedPoints = typeof hailVerifiedPoints === 'undefined' ? [] : hailVerifiedPoints;
+  for (const [category, name, lon, lat, aliases] of [...cityPoints, ...verifiedPoints]) {
     const key = HailData.normalize(name);
     const matches = byName.get(key) || [];
     const same = matches.find(place => Math.abs(place.coordinates[0][0] - lon) < .001 &&
@@ -362,9 +363,10 @@ function addCityPlaces(base) {
     const label = cityCategories[category];
     if (same) {
       if (!same.categories.includes(label)) same.categories.push(label);
+      if (aliases) same.aliases = aliases;
       continue;
     }
-    const place = {name, type: 'Point', coordinates: [[lon, lat]], categories: [label], description: ''};
+    const place = {name, type: 'Point', coordinates: [[lon, lat]], categories: [label], description: '', aliases};
     combined.push(place);
     matches.push(place);
     byName.set(key, matches);
@@ -373,11 +375,13 @@ function addCityPlaces(base) {
 }
 
 function load(data) {
-  places = addCityPlaces(data.places).map(place => ({...place, search: HailData.normalize(place.name)}))
+  places = addCityPlaces(data.places).map(place => ({
+    ...place, search: HailData.normalize(place.name), aliasSearch: HailData.normalize(place.aliases || '')
+  }))
     .sort((a, b) => collator.compare(a.name, b.name));
   placesById = new Map();
   for (const place of places) {
-    place.mapWords = mapWords([place.name, ...place.categories].join(' '));
+    place.mapWords = mapWords([place.name, place.aliases, ...place.categories].join(' '));
     place.id = placeId(place);
     const base = place.id;
     for (let suffix = 2; placesById.has(place.id); suffix++) place.id = base + '-' + suffix;
