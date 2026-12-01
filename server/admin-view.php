@@ -70,11 +70,11 @@ if ($view === 'stats') {
 <html lang="ar" dir="rtl">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title><?=e($title)?> · إدارة دليل السياحة والكشتات</title>
-<link rel="stylesheet" href="./admin.css?v=0.3.9">
+<link rel="stylesheet" href="./admin.css?v=0.3.10">
 <?php if ($showCatalogData): ?>
-<script defer src="./data.js"></script><script defer src="./city-data.js?v=0.3.9"></script>
-<script defer src="./natural-places.js?v=0.3.9"></script><script defer src="./catalog-data.js?v=0.3.9"></script>
-<script defer src="./admin-catalog.js?v=0.3.9"></script>
+<script defer src="./data.js"></script><script defer src="./city-data.js?v=0.3.10"></script>
+<script defer src="./natural-places.js?v=0.3.10"></script><script defer src="./catalog-data.js?v=0.3.10"></script>
+<script defer src="./admin-catalog.js?v=0.3.10"></script>
 <?php endif; ?></head>
 <body class="admin-page">
 <div class="admin-shell">
@@ -120,7 +120,7 @@ if ($view === 'stats') {
 <article class="admin-card">
 <strong><?=e($row['place_name'] ?: 'المكان '.$row['place'])?></strong>
 <p><?=e($row['comment'])?></p>
-<p class="admin-meta"><?=e(aliasFor($row['author']))?> · <?=e(when((int)$row['created']))?> · <?=e(statusLabel($row['status']))?></p>
+<p class="admin-meta"><?=e(contributorName($row))?> · <?=e(when((int)$row['created']))?> · <?=e(statusLabel($row['status']))?><?php if ($row['contact_email'] !== ''): ?> · <bdi><?=e($row['contact_email'])?></bdi><?php endif; ?></p>
 <form method="post" class="admin-tools">
 <input type="hidden" name="csrf" value="<?=e($csrf)?>"><input type="hidden" name="op" value="comment">
 <input type="hidden" name="id" value="<?=e($row['id'])?>">
@@ -131,7 +131,7 @@ if ($view === 'stats') {
 <?php foreach ($rows as $row): $point=json_decode($row['point'],true,flags:JSON_THROW_ON_ERROR); ?>
 <article class="admin-card">
 <details><summary><?=e($row['name'])?> · <?=e(statusLabel($row['status']))?></summary>
-<p class="admin-meta"><?=e(aliasFor($row['author']))?> · <?=e(when((int)$row['created']))?> · <?=e(statusLabel($row['status']))?></p>
+<p class="admin-meta"><?=e(contributorName($row))?> · <?=e(when((int)$row['created']))?> · <?=e(statusLabel($row['status']))?><?php if ($row['contact_email'] !== ''): ?> · <bdi><?=e($row['contact_email'])?></bdi><?php endif; ?></p>
 <form method="post">
 <input type="hidden" name="csrf" value="<?=e($csrf)?>"><input type="hidden" name="id" value="<?=e($row['id'])?>">
 <label>الاسم<input name="name" required maxlength="80" value="<?=e($row['name'])?>"></label>

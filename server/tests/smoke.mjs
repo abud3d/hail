@@ -90,8 +90,10 @@ await call('review', {data:{place,rating:5, proof, website:'bot'}, expected:422}
 const rating = await call('review', {data: {place, rating: 5, proof}});
 const cookie = rating.headers.get('set-cookie').split(';')[0];
 assert.match(rating.headers.get('set-cookie'), /httponly/i);
-await call('review', {cookie, data: {place, rating: 4, proof}});
-await call('review', {cookie, data: {place, name:'Test map label', comment: 'Integration test', proof}});
+await call('review', {cookie, data:{place,rating:2,comment:'Invalid',email:'incorrect',proof},expected:422});
+assert.equal((await call('review',{cookie})).payload.rating,5);
+await call('review', {cookie, data: {place, rating:4, name:'Test map label', comment:'Integration test',
+  displayName:'كاتب تجريبي',email:'reviewer@example.test',proof}});
 const shared = await call('review');
 assert.equal(shared.payload.rating, 0);
 assert.equal(shared.payload.total, 1);
@@ -101,12 +103,14 @@ assert.deepEqual((await call('review',{cookie})).payload.pending,['Integration t
 const feed = (await call('contributions')).payload.items.filter(item => item.place === place);
 assert.equal(feed.length, 1);
 assert.ok(feed.some(item => item.kind === 'rating' && item.value === 4 && item.time > 0));
-await call('proposal', {cookie, expected: 201, data: {name: 'Test place', note: '', point: [41.7, 27.5], proof}});
+await call('proposal', {cookie, expected: 201, data: {name:'Test place',note:'',point:[41.7,27.5],displayName:'كاتب تجريبي',email:'proposer@example.test',proof}});
 assert.deepEqual((await call('community')).payload.places,[]);
 const own = (await call('contributions',{cookie})).payload.items;
 assert.equal(own.find(item=>item.kind==='comment').status,'pending');
 assert.equal(own.find(item=>item.kind==='proposal').status,'pending');
-assert.equal(own.find(item=>item.kind==='comment').alias,own.find(item=>item.kind==='proposal').alias);
+assert.equal(own.find(item=>item.kind==='comment').alias,'كاتب تجريبي');
+assert.equal(own.find(item=>item.kind==='proposal').alias,'كاتب تجريبي');
+assert.doesNotMatch(JSON.stringify(own),/example\.test/);
 await call('metrics',{data:{metric:'category:faydat'}});
 
 if (process.env.HAIL_TEST_ADMIN_PASSWORD) {
@@ -128,8 +132,10 @@ if (process.env.HAIL_TEST_ADMIN_PASSWORD) {
   const comments = await readView('comments');
   const proposals = await readView('places');
   assert.match(comments,/Test map label/);
+  assert.match(comments,/reviewer@example\.test/);
   assert.doesNotMatch(comments,/Test place/);
   assert.match(proposals,/Test place/);
+  assert.match(proposals,/proposer@example\.test/);
   assert.doesNotMatch(proposals,/Test map label/);
   assert.match(await readView('stats'),/التصنيف · فياض/);
   assert.match(await readView('add-place'),/إضافة ونشر/);
@@ -147,6 +153,7 @@ if (process.env.HAIL_TEST_ADMIN_PASSWORD) {
   await adminPost({op:'comment',status:'approved',id:commentId},403);
   await adminPost({csrf,op:'comment',status:'approved',id:commentId});
   assert.deepEqual((await call('review')).payload.comments,['Integration test']);
+  assert.deepEqual((await call('review')).payload.commentAuthors,['كاتب تجريبي']);
   await adminPost({csrf,op:'category',name:'رحلات طبيعية'});
   await adminPost({csrf,op:'place',status:'approved',id:proposalId,name:'Test place',lat:'27.5',lon:'41.7',category:'رحلات طبيعية'});
   await adminPost({csrf,op:'place',name:'Admin place',lat:'27.6',lon:'41.8'});

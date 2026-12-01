@@ -511,3 +511,26 @@ body[data-trip-live] #trip-map-attribution { bottom: env(safe-area-inset-bottom)
   gap: .45rem .85rem; padding-inline-start: 1.15rem;
 }
 .updates-places a { overflow-wrap: anywhere; }
+
+.place-review-form, .contact-fields { display: grid; gap: .55rem; }
+.place-review-form button[type="submit"] { justify-self: start; }
+.contact-fields { grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr)); }
+.contact-toggle { display: none; }
+.terrain-credit summary { cursor: pointer; list-style: none; padding-inline: .18rem; }
+.terrain-credit { direction: ltr; }
+@media (max-width: 48rem) {
+  .contact-toggle { display: inline-block; }
+  .contact-toggle[aria-expanded="false"] + .contact-fields { display: none; }
+  .contact-toggle[aria-expanded="true"] + .contact-fields { margin-block-start: .45rem; }
+}
+@media (min-width: 49rem) and (min-height: 35rem) {
+  #atlas[data-results-filtered][data-sheet-expanded] .atlas-list {
+    inset-block-start: calc(var(--map-top) + 5.6rem);
+    inset-inline-end: var(--map-gap);
+    width: min(43rem, 59vw);
+    max-height: none;
+  }
+  #atlas[data-results-filtered][data-sheet-expanded] #atlas-places {
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: .7rem;
+  }
+}

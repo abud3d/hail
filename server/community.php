@@ -11,7 +11,7 @@ const METRICS = ['visit', 'home', 'atlas', 'listing', 'trails', 'place', 'saved'
 
 const CATEGORY_METRICS = ['all'=>'الكل','dunes'=>'نفود','faydat'=>'فياض','springs'=>'عين',
     'parks'=>'الحدائق','landmarks'=>'المعالم','lodging'=>'السكن','health'=>'الصحة','shopping'=>'التسوق',
-    'restaurants'=>'المطاعم','cafes'=>'المقاهي','valleys'=>'شعيب','mountains'=>'جبال','trails'=>'مسارات'];
+    'restaurants'=>'المطاعم','cafes'=>'المقاهي','valleys'=>'شعيب','mountains'=>'جبال','trails'=>'مسارات','hills'=>'التلال','natural'=>'معالم طبيعية أخرى'];
 
 function communitySchema(PDO $db): void {
     $db->exec(<<<'SQL'
@@ -36,6 +36,22 @@ function communitySecret(PDO $db): string {
 
 function aliasFor(string $author): string {
     return 'زائر ' . strtoupper(substr(hash('sha256', 'hail-alias:' . $author), 0, 8));
+}
+
+function contributorName(array $row): string {
+    return $row['display_name'] !== '' ? $row['display_name'] : aliasFor($row['author']);
+}
+
+function contributionContact(array $input): array {
+    $rawName = $input['displayName'] ?? '';
+    $name = $rawName === '' ? '' : cleanText($rawName,60);
+    $email = $input['email'] ?? '';
+    if (!is_string($email)) fail(422,'البريد الإلكتروني غير صالح.');
+    $email = trim($email);
+    if ($email !== '' && (strlen($email)>254 || !filter_var($email,FILTER_VALIDATE_EMAIL))) {
+        fail(422,'البريد الإلكتروني غير صالح.');
+    }
+    return [$name,$email];
 }
 
 function clientKey(PDO $db): string {

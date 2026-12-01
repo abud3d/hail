@@ -25,6 +25,8 @@ const mapCategories = {
   faydat: /^(?:ال)?(?:فيضة|فيضه|فياض)$/u,
   springs: /^(?:ال)?(?:عين|عيون)$/u,
   mountains: /^(?:ال)?(?:جبل|جبال|قمه|قمة)$/u,
+  hills: /^(?:ال)?(?:تل|تلال|مرتفع|مرتفعات)$/u,
+  natural: /^(?:ال)?(?:طبيعه|طبيعة)$/u,
   trails: /^(?:ال)?(?:مسار|مسارات)$/u
 };
 const savedPlaces = new Set(readLocalList('hail-saved').filter(item => typeof item === 'string'));
@@ -229,6 +231,7 @@ $('map-google-search').addEventListener('click', updateGoogleSearch);
 
 function renderMapSearch() {
   const searchText = $('map-search').value.trim();
+  $('atlas').toggleAttribute('data-results-filtered', Boolean(searchText || mapCategory));
   const query = mapWords(searchText);
   $('map-search-clear').hidden = !$('map-search').value;
   const category = Object.keys(mapCategories).find(key => mapCategories[key].test(query[0] || ''));
@@ -375,10 +378,9 @@ function renderSelectedCard(place) {
 function renderReviews(container, place, expanded = false) {
   const key = 'hail-review-' + place.id;
   const reviews = $('place-reviews-template').content.firstElementChild.cloneNode(true);
-  const ratingForm = reviews.querySelector('.place-rating-form');
-  const commentForm = reviews.querySelector('.place-comment-form');
-  const ratingInput = ratingForm.querySelector('select');
-  const commentInput = commentForm.querySelector('textarea');
+  const form = reviews.querySelector('form');
+  const ratingInput = form.elements.rating;
+  const commentInput = form.elements.comment;
   const status = reviews.querySelector('[role="status"]');
   const summary = reviews.querySelector('.review-summary');
   const list = reviews.querySelector('.place-comments');
@@ -391,9 +393,8 @@ function renderReviews(container, place, expanded = false) {
   }
   let server = location.protocol === 'file:' ? false : null;
   let shared = null;
-  const forms = [ratingForm, commentForm];
   function render() {
-    const {rating, comments, total, average, pending = [], commentAuthors = []} = shared || read();
+    const {rating, comments, total, average, pending = [], commentAuthors = [], pendingAuthors = []} = shared || read();
     ratingInput.value = rating ? String(rating) : '';
     summary.textContent = rating || comments.length || pending.length || total
       ? `· ${average != null ? '★ ' + count.format(average) + '/٥ · ' : rating ? '★ ' + count.format(rating) + '/٥ · ' : ''}${count.format(comments.length)} تعليق` : '';
@@ -401,9 +402,9 @@ function renderReviews(container, place, expanded = false) {
       const item = document.createElement('li');
       item.textContent = [commentAuthors[index], comment].filter(Boolean).join(' · ');
       return item;
-    }), ...pending.map(comment => {
+    }), ...pending.map((comment,index) => {
       const item = document.createElement('li');
-      item.textContent = 'قيد المراجعة · ' + comment;
+      item.textContent = ['قيد المراجعة',pendingAuthors[index],comment].filter(Boolean).join(' · ');
       return item;
     }));
   }
@@ -423,35 +424,43 @@ function renderReviews(container, place, expanded = false) {
   }
 
   async function save(change) {
-    const buttons = forms.map(form => form.querySelector('button'));
-    buttons.forEach(button => { button.disabled = true; });
+    const publish = form.querySelector('button[type="submit"]');
+    publish.disabled = true;
     try {
       if (server === null) await reviewRequest();
       if (server) {
         const snapshot = await HailCommunity.get();
-        await reviewRequest({...change, proof:snapshot?.proof, website:commentForm.elements.website.value});
+        await reviewRequest({...change, proof:snapshot?.proof, website:form.elements.website.value});
       }
       else {
         const {rating, comments} = read();
-        const value = change.rating ? [change.rating, ...comments] : [rating, change.comment, ...comments];
+        const comment = [change.displayName,change.comment].filter(Boolean).join(' · ');
+        const value = [change.rating ?? rating, ...(change.comment ? [comment] : []), ...comments];
         if (!writeLocalList(key, value)) throw new Error('تعذر الحفظ في هذا المتصفح.');
       }
       if (change.comment) commentInput.value = '';
-      status.textContent = change.rating ? 'حُفظ تقييمك.' : server ? 'أُرسل تعليقك للمراجعة.' : 'حُفظ تعليقك على هذا الجهاز.';
+      status.textContent = change.comment
+        ? server ? (change.rating ? 'حُفظ تقييمك وأُرسل تعليقك للمراجعة.' : 'أُرسل تعليقك للمراجعة.') : 'حُفظت مساهمتك على هذا الجهاز.'
+        : 'حُفظ تقييمك.';
       render();
     } catch (error) { status.textContent = error.message; }
-    finally { buttons.forEach(button => { button.disabled = false; }); }
+    finally { publish.disabled = false; }
   }
 
-  ratingForm.addEventListener('submit', event => {
+  form.addEventListener('submit', event => {
     event.preventDefault();
     const rating = Number(ratingInput.value);
-    if (Number.isInteger(rating) && rating >= 1 && rating <= 5) void save({rating});
-  });
-  commentForm.addEventListener('submit', event => {
-    event.preventDefault();
     const comment = commentInput.value.trim();
-    if (comment && comment.length <= 500) void save({comment});
+    if (!rating && !comment) {
+      status.textContent = 'اختر تقييمًا أو اكتب تعليقًا.';
+      return;
+    }
+    void save({
+      ...(rating ? {rating} : {}),
+      ...(comment ? {comment} : {}),
+      displayName:form.elements.displayName.value.trim(),
+      email:form.elements.email.value.trim()
+    });
   });
   reviews.addEventListener('toggle', () => {
     if (reviews.open && server === null) void reviewRequest().catch(error => { status.textContent = error.message; });
@@ -755,13 +764,16 @@ $('map-note-form').addEventListener('submit', async event => {
   const message = $('map-note-status');
   if (!name) return;
   if (!notePoint) { message.textContent = 'حدد الموقع أولًا.'; return; }
-  const send = event.currentTarget.querySelector('button[type="submit"]');
+  const form = event.currentTarget;
+  const send = form.querySelector('button[type="submit"]');
   send.disabled = true;
   try {
     const snapshot = await HailCommunity.get();
     const response = await fetch('./api.php?action=proposal', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({name, note, point:notePoint, proof:snapshot?.proof, website:$('map-note-form').elements.website.value}), signal:AbortSignal.timeout(12000)
+      body:JSON.stringify({name, note, point:notePoint, proof:snapshot?.proof,
+        website:form.elements.website.value, displayName:form.elements.displayName.value.trim(),
+        email:form.elements.email.value.trim()}), signal:AbortSignal.timeout(12000)
     });
     if (!response.ok) throw new Error((await response.json()).error || 'تعذّر إرسال الاقتراح.');
     $('map-proposal-name').value = '';
@@ -772,6 +784,11 @@ $('map-note-form').addEventListener('submit', async event => {
     void loadCommunity();
   } catch (error) { message.textContent = error.message || 'تعذّر إرسال الاقتراح.'; }
   finally { send.disabled = false; }
+});
+
+document.addEventListener('click', event => {
+  const toggle = event.target.closest('.contact-toggle');
+  if (toggle) toggle.setAttribute('aria-expanded',String(toggle.getAttribute('aria-expanded') !== 'true'));
 });
 
 const homeQuery = new URLSearchParams(location.search);
@@ -800,6 +817,16 @@ if (/^https?:$/.test(location.protocol)) {
       chip.setAttribute('aria-pressed','false');
       chip.textContent = category;
       chips.append(chip);
+      const link = document.createElement('a');
+      const label = document.createElement('strong');
+      link.href = './?' + new URLSearchParams({category:chip.dataset.mapCategory}) + '#atlas';
+      label.textContent = category;
+      link.append(label);
+      document.querySelector('.home-category-grid').append(link);
+    }
+    if (location.hash === '#atlas' && linkedCategory?.startsWith('custom:') &&
+        managedCategories.includes(linkedCategory.slice(7))) {
+      setMapCategory(linkedCategory);
     }
     if (managedPlaces.length || managedCategories.length || Object.keys(placeEdits).length) load(baseData);
   });

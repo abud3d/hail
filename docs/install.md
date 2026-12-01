@@ -11,10 +11,10 @@
 يتطلب البناء Python 3.8 أو أحدث. تُحفظ ملفات الأرشيف بصلاحية `644`.
 
 ```sh
-git clone --branch v0.3.9 https://github.com/abud3d/hail.git
+git clone --branch v0.3.10 https://github.com/abud3d/hail.git
 cd hail
-python3 deploy/package.py install tourism-guide-v0.3.9-install.zip
-python3 deploy/package.py update tourism-guide-v0.3.9-update.zip
+python3 deploy/package.py install tourism-guide-v0.3.10-install.zip
+python3 deploy/package.py update tourism-guide-v0.3.10-update.zip
 ```
 
 ## تثبيت جديد على Apache

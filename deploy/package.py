@@ -2,6 +2,7 @@
 """Build a clean Apache install or an update to an existing installation."""
 
 import argparse
+from datetime import datetime, timezone
 from pathlib import Path
 from stat import S_IFREG
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
@@ -33,9 +34,10 @@ def main():
         })
 
     contents = {name: path.read_bytes() for name, path in files.items()}
+    built_at = datetime.now(timezone.utc).timetuple()[:6]
     with ZipFile(args.output, 'x', compression=ZIP_DEFLATED) as archive:
         for name, data in contents.items():
-            entry = ZipInfo(name)
+            entry = ZipInfo(name, built_at)
             entry.create_system = 3
             entry.external_attr = (S_IFREG | 0o644) << 16
             archive.writestr(entry, data, compress_type=ZIP_DEFLATED)

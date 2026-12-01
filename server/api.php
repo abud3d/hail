@@ -165,14 +165,17 @@ function reviewUser(PDO $db, bool $create): ?string {
 
 function reviews(PDO $db, string $place, ?string $author): array {
     $totals = query($db, 'SELECT COUNT(*) total, AVG(rating) average FROM place_ratings WHERE place=?', [$place])->fetch();
-    $comments = query($db, "SELECT comment,author FROM place_comments WHERE place=? AND status='approved' ORDER BY id DESC LIMIT 50",
+    $comments = query($db, "SELECT comment,author,display_name FROM place_comments WHERE place=? AND status='approved' ORDER BY id DESC LIMIT 50",
         [$place])->fetchAll();
+    $pending = $author ? query($db,"SELECT comment,author,display_name FROM place_comments WHERE place=? AND author=? AND status='pending' ORDER BY id DESC LIMIT 20",
+        [$place,$author])->fetchAll() : [];
     return ['rating' => $author ? (int)query($db, 'SELECT rating FROM place_ratings WHERE place=? AND author=?',
         [$place, $author])->fetchColumn() : 0, 'total' => (int)$totals['total'],
         'average' => $totals['average'] === null ? null : round((float)$totals['average'], 1),
         'comments' => array_column($comments,'comment'),
-        'commentAuthors' => array_map('aliasFor',array_column($comments,'author')),
-        'pending' => $author ? query($db,"SELECT comment FROM place_comments WHERE place=? AND author=? AND status='pending' ORDER BY id DESC LIMIT 20",[$place,$author])->fetchAll(PDO::FETCH_COLUMN) : []];
+        'commentAuthors' => array_map(static fn ($row) => contributorName($row),$comments),
+        'pending' => array_column($pending,'comment'),
+        'pendingAuthors' => array_map(static fn ($row) => contributorName($row),$pending)];
 }
 
 header('Cache-Control: private, no-store');
@@ -229,6 +232,24 @@ try {
             throw $error;
         }
     }
+    if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 5) {
+        $db->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 5) {
+                foreach (['place_comments','place_proposals','place_ratings'] as $table) {
+                    $db->exec("ALTER TABLE $table ADD COLUMN display_name TEXT NOT NULL DEFAULT ''");
+                }
+                foreach (['place_comments','place_proposals'] as $table) {
+                    $db->exec("ALTER TABLE $table ADD COLUMN contact_email TEXT NOT NULL DEFAULT ''");
+                }
+                $db->exec('PRAGMA user_version=5');
+            }
+            $db->exec('COMMIT');
+        } catch (Throwable $error) {
+            $db->exec('ROLLBACK');
+            throw $error;
+        }
+    }
     $action = $_GET['action'] ?? '';
     $method = $_SERVER['REQUEST_METHOD'];
     if ($method === 'GET' && $action === 'stream') streamTrip($db, $state, member($db));
@@ -236,15 +257,15 @@ try {
     if ($method === 'GET' && $action === 'community') reply(publicCommunity($db));
     if ($method === 'GET' && $action === 'contributions') {
         $author = reviewUser($db,false);
-        $items = query($db, "SELECT * FROM (SELECT place, 'rating' kind, rating value, updated time, author, '' name, 'approved' status FROM place_ratings
-            UNION ALL SELECT place, 'comment', comment, created, author, place_name, status FROM place_comments
+        $items = query($db, "SELECT * FROM (SELECT place, 'rating' kind, rating value, updated time, author, '' name, 'approved' status, display_name FROM place_ratings
+            UNION ALL SELECT place, 'comment', comment, created, author, place_name, status, display_name FROM place_comments
                 WHERE status='approved' OR author=?
-            UNION ALL SELECT CASE WHEN status='approved' THEN 'managed-'||id ELSE '' END, 'proposal', note, created, author, name, status FROM place_proposals
+            UNION ALL SELECT CASE WHEN status='approved' THEN 'managed-'||id ELSE '' END, 'proposal', note, created, author, name, status, display_name FROM place_proposals
                 WHERE status='approved' OR author=?
             ) ORDER BY status<>'approved' DESC,time DESC LIMIT 100",[$author,$author])->fetchAll();
         foreach ($items as &$item) {
-            $item['alias']=aliasFor($item['author']);
-            unset($item['author']);
+            $item['alias']=contributorName($item);
+            unset($item['author'],$item['display_name']);
         }
         unset($item);
         reply(['items'=>$items]);
@@ -280,28 +301,43 @@ try {
         $note = $input['note'] ?? '';
         $note = $note === '' ? '' : cleanText($note, 500);
         $point = coordinates($input['point'] ?? null);
+        [$displayName,$email] = contributionContact($input);
         $author = reviewUser($db, true);
-        query($db, 'INSERT INTO place_proposals (author,name,note,point,created) VALUES (?,?,?,?,?)',
-            [$author, $name, $note, encode($point), time()]);
+        query($db, 'INSERT INTO place_proposals (author,name,note,point,created,display_name,contact_email) VALUES (?,?,?,?,?,?,?)',
+            [$author, $name, $note, encode($point), time(), $displayName, $email]);
         reply(['ok' => true], 201);
     }
 
     if ($action === 'review') {
         $place = placeId($input['place'] ?? null);
         guardCommunity($db,$input);
-        $author = reviewUser($db, true);
-        if (array_key_exists('rating', $input)) {
-            $rating = $input['rating'];
-            if (!is_int($rating) || $rating < 1 || $rating > 5) fail(422, 'اختر من نجمة إلى خمس نجوم.');
-            query($db, 'INSERT INTO place_ratings (place,author,rating,updated) VALUES (?,?,?,?) ON CONFLICT(place,author) DO UPDATE SET rating=excluded.rating,updated=excluded.updated',
-                [$place, $author, $rating, time()]);
-        } else {
-            $comment = cleanText($input['comment'] ?? null, 500);
-            $posted = (int)query($db, 'SELECT MAX(created) FROM place_comments WHERE place=? AND author=?', [$place, $author])->fetchColumn();
-            if (time() - $posted < 5) fail(429, 'انتظر قليلًا قبل إرسال تعليق آخر.');
-            $name = ($input['name'] ?? '') === '' ? '' : cleanText($input['name'],190);
-            query($db, "INSERT INTO place_comments (place,author,comment,created,status,place_name) VALUES (?,?,?,?,'pending',?)",
-                [$place, $author, $comment, time(), $name]);
+        $hasRating = array_key_exists('rating',$input);
+        $hasComment = array_key_exists('comment',$input);
+        if (!$hasRating && !$hasComment) fail(422,'اختر تقييمًا أو اكتب تعليقًا.');
+        $rating = $input['rating'] ?? null;
+        if ($hasRating && (!is_int($rating) || $rating < 1 || $rating > 5)) fail(422,'اختر من نجمة إلى خمس نجوم.');
+        $comment = $hasComment ? cleanText($input['comment'],500) : '';
+        $name = ($input['name'] ?? '') === '' ? '' : cleanText($input['name'],190);
+        [$displayName,$email] = contributionContact($input);
+        $author = reviewUser($db,true);
+        $db->exec('BEGIN IMMEDIATE');
+        try {
+            if ($hasComment) {
+                $posted = (int)query($db, 'SELECT MAX(created) FROM place_comments WHERE place=? AND author=?', [$place,$author])->fetchColumn();
+                if (time() - $posted < 5) fail(429,'انتظر قليلًا قبل إرسال تعليق آخر.');
+                query($db,"INSERT INTO place_comments (place,author,comment,created,status,place_name,display_name,contact_email)
+                    VALUES (?,?,?,?,'pending',?,?,?)",[$place,$author,$comment,time(),$name,$displayName,$email]);
+            }
+            if ($hasRating) {
+                query($db,"INSERT INTO place_ratings (place,author,rating,updated,display_name) VALUES (?,?,?,?,?)
+                    ON CONFLICT(place,author) DO UPDATE SET rating=excluded.rating,updated=excluded.updated,
+                    display_name=COALESCE(NULLIF(excluded.display_name,''),place_ratings.display_name)",
+                    [$place,$author,$rating,time(),$displayName]);
+            }
+            $db->exec('COMMIT');
+        } catch (Throwable $error) {
+            $db->exec('ROLLBACK');
+            throw $error;
         }
         reply(reviews($db, $place, $author));
     }
