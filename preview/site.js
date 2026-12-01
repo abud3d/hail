@@ -728,6 +728,9 @@ for (const chip of document.querySelectorAll('[data-map-category]')) {
     if (Object.hasOwn(cityCategories, key)) atlasMap.frameResults();
   });
 }
+for (const service of document.querySelectorAll('[data-map-service]')) {
+  service.addEventListener('click', () => showMapTab(service.dataset.mapService));
+}
 for (const item of document.querySelectorAll('[data-map-tab]')) {
   item.addEventListener('click', () => showMapTab(item.dataset.mapTab));
 }

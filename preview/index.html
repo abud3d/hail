@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, follow">
 <title>معاينة دليل حائل</title>
-<link rel="stylesheet" href="./site.css?v=nav-dash">
+<link rel="stylesheet" href="./site.css?v=map-side-controls">
 <script defer src="./data.js"></script>
-<script defer src="./atlas.js?v=nav-dash"></script>
+<script defer src="./atlas.js?v=map-side-controls"></script>
 <script defer src="./city-data.js?v=hail-city"></script>
-<script defer src="./site.js?v=nav-dash"></script>
+<script defer src="./site.js?v=map-side-controls"></script>
 </head>
 <body>
 <header><div class="wrap top"><a class="brand" href="#home">دليل حائل</a><nav class="desktop-nav" aria-label="الأقسام"><a href="#atlas">الخريطة</a><a href="#listing">الأماكن</a><a href="#trails">المسارات</a></nav><button id="theme" type="button">تبديل المظهر</button></div></header>
@@ -20,7 +20,7 @@
   <p>ابحث عن موقع، استعرض المسارات، أو تصفّح الخريطة التفاعلية.</p>
   <div class="tools hero-actions">
     <a class="primary" href="#listing">تصفّح الأماكن</a>
-    <a href="#atlas">افتح الخريطة</a><a href="#trails">استكشف المسارات</a><a href="./trip.html">رحلة جماعية</a><a href="./tourism.html">دليل حائل السياحي</a>
+    <a href="#atlas">افتح الخريطة</a><a href="#trails">استكشف المسارات</a><a href="./tourism.html">دليل حائل السياحي</a>
   </div>
 </section>
 <section id="atlas" aria-labelledby="atlas-title" hidden>
@@ -33,11 +33,14 @@
     <div class="atlas-controls">
       <label class="map-layer"><span class="sr-only">طبقة الخريطة</span><select id="map-layer"><option value="auto">تلقائي</option><option value="satellite">قمر صناعي</option><option value="terrain">تضاريس</option></select></label>
       <button id="locate-atlas" type="button" aria-label="تحديد موقعي" title="تحديد موقعي"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg></button>
-      <button id="map-directions" type="button" aria-label="الاتجاهات داخل الخريطة" title="حدد مكانًا لعرض الاتجاهات" disabled><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 11 16-7-7 16-2-7-7-2Z"/></svg></button>
+      <button id="map-navigation-north" class="map-nav-tool" type="button" aria-label="التبديل بين الشمال واتجاه المستخدم" title="التبديل بين الشمال واتجاه المستخدم" aria-pressed="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path class="compass-needle" d="m14.8 8.8-2 6.1-3.6.3 2-6.1 3.6-.3Z"/></svg></button>
+      <button id="map-navigation-center" class="map-nav-tool" type="button" aria-label="إعادة التوسيط على موقعي" title="إعادة التوسيط على موقعي"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg></button>
+      <button id="map-navigation-overview" class="map-nav-tool" type="button" aria-label="عرض المسار كاملًا" title="عرض المسار كاملًا"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M7 16l4-4 3 1 3-5"/></svg></button>
+      <button id="map-navigation-stop" class="map-nav-tool" type="button" aria-label="إنهاء الملاحة" title="إنهاء الملاحة"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       <button id="zoom-in" type="button" aria-label="تكبير">+</button>
       <button id="zoom-out" type="button" aria-label="تصغير">−</button>
     </div>
-    <details id="map-attribution" class="atlas-credit atlas-credit-group" open>
+    <details id="map-attribution" class="atlas-credit atlas-credit-group">
       <summary aria-label="مصادر الخريطة" title="مصادر الخريطة">ⓘ</summary>
       <span class="map-credit-links">
       <a id="atlas-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
@@ -48,7 +51,6 @@
   <div id="map-note-pick-banner" hidden>اضغط على الخريطة لاختيار موقع المساهمة. <button id="map-note-pick-cancel" type="button">إلغاء</button></div>
   <div id="map-search-panel" aria-labelledby="atlas-title">
     <div class="map-search-tools">
-      <a class="map-trip-link" href="./trip.html">رحلة جماعية</a>
       <label class="map-search"><span class="sr-only">البحث في خريطة حائل</span><input id="map-search" type="search" autocomplete="off" placeholder="بحث موقع او تصنيف .. ابودعد"></label>
       <div class="map-categories" aria-label="التصنيفات تحت البحث">
         <button type="button" data-map-category="" aria-pressed="true">الكل</button>
@@ -128,17 +130,21 @@
     <section id="map-local-notes" hidden><h2>محفوظة على هذا الجهاز</h2><ul id="map-notes"></ul></section>
   </section>
   <section id="map-more-panel" class="map-secondary" hidden>
-    <h1>المزيد</h1><div class="map-links map-more-grid"><a href="./tourism.html">دليل حائل السياحي</a><a href="./trip.html">الرحلات الجماعية</a><a href="#home">الرئيسية</a><a href="#listing">الأماكن وأدوات البيانات</a><a href="#trails">المسارات</a></div>
+    <h1>المزيد</h1>
+    <div class="map-links map-more-grid">
+      <button type="button" data-map-service="saved"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v16l-6-4-6 4Z"/></svg>المحفوظات</button>
+      <button type="button" data-map-service="contribute"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14v11H9l-4 4Z"/><path d="M9 9h6m-6 3h4"/></svg>المساهمات</button>
+      <a href="./trip.html"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20v-2a5 5 0 0 1 10 0v2m2-5a4 4 0 0 1 6 3v2"/></svg>الرحلات الجماعية</a>
+      <a href="./tourism.html"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v15m0-14C9 3 6 3 3 4v14c3-1 6-1 9 2 3-3 6-3 9-2V4c-3-1-6-1-9 2Z"/></svg>دليل حائل السياحي</a>
+      <a href="#listing"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5h14M6 12h14M6 19h14M3 5h.01M3 12h.01M3 19h.01"/></svg>الأماكن وأدوات البيانات</a>
+      <a href="#trails"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 18 5-7 4 3 6-8"/><circle cx="19" cy="5" r="2"/></svg>المسارات</a>
+      <a href="#home"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-7 9 7v9H3Z"/><path d="M10 20v-6h4v6"/></svg>الرئيسية</a>
+    </div>
+    <footer class="map-about"><strong>دليل حائل</strong><p>برمجة وكيل AI · Talal Alali</p></footer>
   </section>
   <section id="map-navigation" aria-label="متابعة المسار" hidden>
     <strong id="map-navigation-street"></strong>
     <p id="map-navigation-status" role="status"></p>
-    <button id="map-navigation-north" type="button" aria-pressed="false">الشمال</button>
-    <button id="map-navigation-center" type="button" aria-label="إعادة التوسيط على السهم" title="إعادة التوسيط على السهم"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg></button>
-    <button id="map-navigation-overview" type="button">عرض المسار كاملًا</button>
-    <button id="map-navigation-zoom-in" type="button" aria-label="تكبير الملاحة">+</button>
-    <button id="map-navigation-zoom-out" type="button" aria-label="تصغير الملاحة">−</button>
-    <button id="map-navigation-stop" type="button">إنهاء</button>
   </section>
   <section id="map-navigation-metrics" aria-label="ملخص الملاحة" hidden>
     <div><strong id="map-nav-remaining">—</strong><span>المتبقي</span></div>

@@ -17,7 +17,8 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   const locate = element('locate-atlas');
   const pointers = new Map();
   let drag, pinch;
-  const directions = element('map-directions');
+  const directions = element('map-place-directions');
+  const compass = element('map-navigation-north');
   const credit = element('atlas-credit');
   let layer = terrainLayer ? 'terrain' : 'auto';
   let viewportOnly = false, searching = false, priority = new Map();
@@ -27,6 +28,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   let center = project([41.69, 27.52]);
   let routePoints = [], routeAlternatives = [], routeHits = [], primaryPixels = [], routeProfile, routes = [], routeRequest = 0, savedView = '';
   let savedMarkers = null, searchView, watchId, following = false, heading = 0, rotation = 0, northUp = false;
+  let compassActive = false, compassRequest = 0;
   const resultsFor = places => places.map(place => ({place, points: place.coordinates.map(project)}));
   if (!prefix) {
     try {
@@ -88,6 +90,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     const padX = Math.max(0, (width * c + height * s - width) / 2);
     const padY = Math.max(0, (width * s + height * c - height) / 2);
     tiles.style.transform = rotation ? `rotate(${rotation}rad)` : '';
+    compass?.style.setProperty('--compass-bearing', `${rotation}rad`);
     const used = new Set();
     for (let y = Math.max(0, Math.floor((top - padY) / size)); y < count && y * size < top + height + padY; y++) {
       for (let x = Math.floor((left - padX) / size); x * size < left + width + padX; x++) {
@@ -218,7 +221,8 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     surface?.classList.remove('driver-perspective');
     element('map-navigation').hidden = true;
     element('map-navigation-metrics').hidden = true;
-    element('map-attribution').open = true;
+    element('map-attribution').open = false;
+    updateCompass(false);
     element('atlas').removeAttribute('data-navigating');
   }
 
@@ -286,11 +290,11 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     panel.hidden = false;
     element('map-navigation-metrics').hidden = false;
     element('map-attribution').open = false;
+    stopDeviceCompass();
     northUp = false;
-    element('map-navigation-north').setAttribute('aria-pressed', 'false');
-    element('map-navigation-north').textContent = 'الشمال';
+    updateCompass(true);
     element('atlas').setAttribute('data-navigating', '');
-    element('map-navigation-overview').textContent = 'عرض المسار كاملًا';
+    labelControl('map-navigation-overview', 'عرض المسار كاملًا');
     message.textContent = 'متابعة المسار إلى ' + selected.name;
     const start = routePoints[0];
     const next = routePoints.find(point => Math.hypot(point[0] - start[0], point[1] - start[1]) > 1e-7);
@@ -783,35 +787,103 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   }
 
   directions?.addEventListener('click', showRoute);
-  element('map-place-directions')?.addEventListener('click', showRoute);
   element('map-route-choice')?.addEventListener('change', event => selectRoute(Number(event.target.value)));
   element('map-route-start')?.addEventListener('click', startNavigation);
   element('map-navigation-center')?.addEventListener('click', () => {
     if (watchId == null || !position) return;
     following = true;
-    element('map-navigation-overview').textContent = 'عرض المسار كاملًا';
+    updateCompass(!northUp);
+    labelControl('map-navigation-overview', 'عرض المسار كاملًا');
     zoom = limitZoom(18);
     followVehicle();
     draw(false);
   });
-  element('map-navigation-north')?.addEventListener('click', event => {
-    northUp = !northUp;
-    event.currentTarget.setAttribute('aria-pressed', String(northUp));
-    event.currentTarget.textContent = northUp ? 'اتجاه السيارة' : 'الشمال';
-    if (following && position) followVehicle();
+  function labelControl(id, label) {
+    const control = element(id);
+    if (!control) return;
+    control.setAttribute('aria-label', label);
+    control.title = label;
+  }
+
+  function updateCompass(active) {
+    if (!compass) return;
+    compass.setAttribute('aria-pressed', String(active));
+    labelControl('map-navigation-north', active ? 'محاذاة الخريطة مع الشمال' : 'عرض الخريطة باتجاه المستخدم');
+  }
+
+  function deviceHeading(event) {
+    if (!compassActive || !visible || watchId != null) return;
+    const bearing = Number.isFinite(event.webkitCompassHeading) ? event.webkitCompassHeading
+      : event.absolute && Number.isFinite(event.alpha) ? (360 - event.alpha) % 360 : null;
+    if (bearing === null) return;
+    const next = -bearing * Math.PI / 180;
+    if (Math.abs(Math.atan2(Math.sin(next - rotation), Math.cos(next - rotation))) < Math.PI / 36) return;
+    rotation = next;
     draw(false);
+  }
+
+  function stopDeviceCompass() {
+    if (!compassActive) return;
+    compassRequest++;
+    compassActive = false;
+    window.removeEventListener('deviceorientationabsolute', deviceHeading);
+    window.removeEventListener('deviceorientation', deviceHeading);
+  }
+
+  compass?.addEventListener('click', async () => {
+    if (watchId != null) {
+      if (!following) {
+        following = true;
+        northUp = false;
+        zoom = limitZoom(18);
+        labelControl('map-navigation-overview', 'عرض المسار كاملًا');
+      } else northUp = !northUp;
+      updateCompass(!northUp);
+      if (position) followVehicle();
+      draw(false);
+      return;
+    }
+    if (compassActive) {
+      stopDeviceCompass();
+      updateCompass(false);
+      rotation = 0;
+      draw(false);
+      return;
+    }
+    const request = ++compassRequest;
+    compassActive = true;
+    updateCompass(true);
+    const sensor = window.DeviceOrientationEvent;
+    let listening = Boolean(sensor), hasHeading = Number.isFinite(position?.heading);
+    if (hasHeading) { rotation = -position.heading * Math.PI / 180; draw(false); }
+    if (typeof sensor?.requestPermission === 'function') {
+      try { listening = (await sensor.requestPermission()) === 'granted'; }
+      catch { listening = false; }
+    }
+    if (!compassActive || request !== compassRequest || !visible || watchId != null) return;
+    if (listening) {
+      window.addEventListener('deviceorientationabsolute', deviceHeading);
+      window.addEventListener('deviceorientation', deviceHeading);
+    } else if (!hasHeading) {
+      stopDeviceCompass();
+      updateCompass(false);
+      status.hidden = false;
+      status.textContent = 'اتجاه الجهاز غير متاح. الخريطة متجهة للشمال.';
+    }
   });
-  element('map-navigation-zoom-in')?.addEventListener('click', () => changeZoom(1));
-  element('map-navigation-zoom-out')?.addEventListener('click', () => changeZoom(-1));
   element('map-navigation-stop')?.addEventListener('click', () => { stopNavigation(); draw(); });
   element('map-navigation-overview')?.addEventListener('click', event => {
     following = !following;
-    event.currentTarget.textContent = following ? 'عرض المسار كاملًا' : 'متابعة موقعي';
+    labelControl('map-navigation-overview', following ? 'عرض المسار كاملًا' : 'متابعة موقعي');
     if (following) {
+      updateCompass(!northUp);
       zoom = limitZoom(18);
       followVehicle();
       draw(false);
-    } else showRouteOverview();
+    } else {
+      updateCompass(false);
+      showRouteOverview();
+    }
   });
   element('map-route-clear')?.addEventListener('click', () => { resetRoute(); draw(); });
   element('map-clear-place')?.addEventListener('click', clearSelection);
@@ -874,7 +946,14 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     },
     setVisible(value) {
       visible = value;
-      if (!value) stopNavigation();
+      if (!value) {
+        stopNavigation();
+        if (compassActive) {
+          stopDeviceCompass();
+          rotation = 0;
+          updateCompass(false);
+        }
+      }
       if (visible && needsFit) fit();
       else if (visible) draw();
     },
