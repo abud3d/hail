@@ -7,7 +7,7 @@ let places = [], page = 1, selected, fileRequest = 0;
 let initialized = false, loading = false, route = 'home';
 let placesById = new Map();
 const sections = {home:'home', atlas:'atlas', listing:'catalog', trails:'catalog', place:'detail'};
-const titles = {home:'دليل حائل الجغرافي', atlas:'خريطة حائل', listing:'أماكن حائل', trails:'مسارات حائل'};
+const titles = {home:'دليل السياحة | خريطة طلال ال علي وخريطة حائل', atlas:'خريطة حائل · دليل السياحة', listing:'أماكن حائل · دليل السياحة', trails:'مسارات حائل · دليل السياحة'};
 let mapTab = 'search', mapCategory = '';
 const cityCategories = {
   parks: 'الحدائق', landmarks: 'المعالم', lodging: 'السكن', health: 'الصحة',
@@ -284,7 +284,7 @@ function renderRoute(scroll = false) {
   if (route === 'atlas') showMapTab(previousRoute === 'atlas' ? mapTab : 'search');
   else atlasMap.setVisible(false);
   if (route !== 'place') terrainMap.setVisible(false);
-  document.title = titles[route] || 'تفاصيل المكان · دليل حائل';
+  document.title = titles[route] || 'تفاصيل المكان · دليل السياحة';
   if (route === 'listing' || route === 'trails') {
     $('type-filter').hidden = route === 'trails';
     render();
@@ -454,7 +454,7 @@ function renderReviews(container, place, expanded = false) {
     if (!response.ok) throw new Error(data.error || 'تعذر تحميل التقييمات.');
     server = true;
     shared = data;
-    reviews.querySelector('.muted').textContent = 'التقييمات والتعليقات مشتركة في دليل حائل.';
+    reviews.querySelector('.muted').textContent = 'التقييمات والتعليقات مشتركة في دليل السياحة.';
     render();
   }
 
@@ -522,7 +522,7 @@ function renderDetails(place, focus) {
   const trail = place.type === 'LineString';
   $('detail-back').href = trail ? '#trails' : '#listing';
   $('detail-back').textContent = trail ? 'جميع المسارات' : 'جميع الأماكن';
-  document.title = place.name + ' · دليل حائل';
+  document.title = place.name + ' · دليل السياحة';
   $('detail-name').textContent = place.name;
   $('detail-category').textContent = `${labels[place.type]} · ${place.categories.join(' · ')}`;
   $('detail-description').textContent = place.description;
@@ -799,8 +799,16 @@ $('map-note-form').addEventListener('submit', async event => {
   finally { send.disabled = false; }
 });
 
-const linkedMapSearch = new URLSearchParams(location.search).get('map-search');
-if (linkedMapSearch && location.hash === '#atlas') $('map-search').value = linkedMapSearch.slice(0, 190);
+const homeQuery = new URLSearchParams(location.search);
+const linkedMapSearch = homeQuery.get('map-search');
+const linkedCategory = homeQuery.get('category');
+if (!location.hash && homeQuery.get('view') === 'atlas') {
+  history.replaceState(null, '', location.pathname + location.search + '#atlas');
+}
+if (location.hash === '#atlas') {
+  if (linkedMapSearch) $('map-search').value = linkedMapSearch.slice(0, 190);
+  if (linkedCategory && Object.hasOwn(mapCategories, linkedCategory)) setMapCategory(linkedCategory);
+}
 window.addEventListener('hashchange', () => { page = 1; renderRoute(true); });
 load({places: []});
 if (/^https?:$/.test(location.protocol)) loadSource();

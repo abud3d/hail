@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /api.php
+Disallow: /_hail_private/
+
+Sitemap: https://map.aalali.com/sitemap.xml
