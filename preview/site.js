@@ -55,6 +55,28 @@ function writeLocalList(key, values) {
   catch { return false; }
 }
 
+const contributionContactKey = 'hail-contribution-contact';
+const contactFields = ['displayName','email'];
+let savedContact = readLocalList(contributionContactKey);
+
+function fillContributionContact(form) {
+  contactFields.forEach((field,index) => {
+    form.elements[field].value = typeof savedContact[index] === 'string' ? savedContact[index] : '';
+  });
+}
+
+function rememberContributionContact(contact) {
+  const previous = savedContact;
+  savedContact = contactFields.map(field => contact[field]);
+  writeLocalList(contributionContactKey,savedContact);
+  for (const form of document.querySelectorAll('.place-review-form, #map-note-form')) {
+    contactFields.forEach((field,index) => {
+      const input = form.elements[field];
+      if (input.value === (previous[index] ?? '')) input.value = savedContact[index];
+    });
+  }
+}
+
 function toggleSaved(place) {
   if (savedPlaces.has(place.id)) savedPlaces.delete(place.id);
   else savedPlaces.add(place.id);
@@ -379,6 +401,7 @@ function renderReviews(container, place, expanded = false) {
   const key = 'hail-review-' + place.id;
   const reviews = $('place-reviews-template').content.firstElementChild.cloneNode(true);
   const form = reviews.querySelector('form');
+  fillContributionContact(form);
   const ratingInput = form.elements.rating;
   const commentInput = form.elements.comment;
   const status = reviews.querySelector('[role="status"]');
@@ -438,6 +461,7 @@ function renderReviews(container, place, expanded = false) {
         const value = [change.rating ?? rating, ...(change.comment ? [comment] : []), ...comments];
         if (!writeLocalList(key, value)) throw new Error('تعذر الحفظ في هذا المتصفح.');
       }
+      rememberContributionContact(change);
       if (change.comment) commentInput.value = '';
       status.textContent = change.comment
         ? server ? (change.rating ? 'حُفظ تقييمك وأُرسل تعليقك للمراجعة.' : 'أُرسل تعليقك للمراجعة.') : 'حُفظت مساهمتك على هذا الجهاز.'
@@ -757,6 +781,7 @@ $('map-add-place').addEventListener('click', () => {
   $('map-add-place').setAttribute('aria-expanded', String(!panel.hidden));
   if (!panel.hidden) $('map-proposal-name').focus();
 });
+fillContributionContact($('map-note-form'));
 $('map-note-form').addEventListener('submit', async event => {
   event.preventDefault();
   const name = $('map-proposal-name').value.trim();
@@ -766,16 +791,17 @@ $('map-note-form').addEventListener('submit', async event => {
   if (!notePoint) { message.textContent = 'حدد الموقع أولًا.'; return; }
   const form = event.currentTarget;
   const send = form.querySelector('button[type="submit"]');
+  const contact = {displayName:form.elements.displayName.value.trim(), email:form.elements.email.value.trim()};
   send.disabled = true;
   try {
     const snapshot = await HailCommunity.get();
     const response = await fetch('./api.php?action=proposal', {
       method:'POST', headers:{'Content-Type':'application/json'},
       body:JSON.stringify({name, note, point:notePoint, proof:snapshot?.proof,
-        website:form.elements.website.value, displayName:form.elements.displayName.value.trim(),
-        email:form.elements.email.value.trim()}), signal:AbortSignal.timeout(12000)
+        website:form.elements.website.value, ...contact}), signal:AbortSignal.timeout(12000)
     });
     if (!response.ok) throw new Error((await response.json()).error || 'تعذّر إرسال الاقتراح.');
+    rememberContributionContact(contact);
     $('map-proposal-name').value = '';
     $('map-note').value = '';
     notePoint = undefined;
