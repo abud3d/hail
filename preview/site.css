@@ -511,9 +511,3 @@ body[data-trip-live] #trip-map-attribution { bottom: env(safe-area-inset-bottom)
   gap: .45rem .85rem; padding-inline-start: 1.15rem;
 }
 .updates-places a { overflow-wrap: anywhere; }
-
-.admin-page form:not(.tools) {
-  display: grid; gap: .65rem; max-inline-size: 44rem;
-}
-.admin-page textarea { min-block-size: 4rem; width: 100%; }
-.admin-page form > button { justify-self: start; }

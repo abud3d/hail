@@ -115,33 +115,55 @@ if (process.env.HAIL_TEST_ADMIN_PASSWORD) {
   assert.equal((await fetch(adminUrl)).status,401);
   const login = await fetch(adminUrl,{headers});
   assert.equal(login.status,200);
-  const html = await login.text();
-  assert.match(html,/Test map label/);
-  assert.match(html,/Test place/);
-  assert.match(html,/التصنيف · فياض/);
-  const csrf = html.match(/name="csrf" value="([^"]+)"/)[1];
-  const recordId = kind => {
-    const pattern = kind === 'comment'
-      ? /name="op" value="comment">\s*<input type="hidden" name="id" value="(\d+)"/
-      : /<strong>Test place<\/strong>[\s\S]*?name="id" value="(\d+)"/;
-    return html.match(pattern)[1];
+  const overview = await login.text();
+  assert.match(overview,/النظرة العامة/);
+  assert.doesNotMatch(overview,/Test map label|Test place/);
+  const readView = async view => {
+    const url = new URL(adminUrl);
+    url.searchParams.set('view',view);
+    const response = await fetch(url,{headers});
+    assert.equal(response.status,200);
+    return response.text();
   };
+  const comments = await readView('comments');
+  const proposals = await readView('places');
+  assert.match(comments,/Test map label/);
+  assert.doesNotMatch(comments,/Test place/);
+  assert.match(proposals,/Test place/);
+  assert.doesNotMatch(proposals,/Test map label/);
+  assert.match(await readView('stats'),/التصنيف · فياض/);
+  assert.match(await readView('add-place'),/إضافة ونشر/);
+  assert.match(await readView('catalog'),/catalog-search/);
+  assert.match(await readView('categories'),/إضافة قسم/);
+  assert.match(await readView('content'),/home_title/);
+  const csrf = comments.match(/name="csrf" value="([^"]+)"/)[1];
+  const commentId = comments.match(/name="op" value="comment">\s*<input type="hidden" name="id" value="(\d+)"/)[1];
+  const proposalId = proposals.match(/<summary>Test place[^<]*<\/summary>[\s\S]*?name="id" value="(\d+)"/)[1];
   async function adminPost(fields, expected=303) {
     const response = await fetch(adminUrl,{method:'POST',headers,redirect:'manual',body:new URLSearchParams(fields)});
     assert.equal(response.status,expected,await response.text());
+    return response.headers.get('location');
   }
-  await adminPost({op:'comment',status:'approved',id:recordId('comment')},403);
-  await adminPost({csrf,op:'comment',status:'approved',id:recordId('comment')});
+  await adminPost({op:'comment',status:'approved',id:commentId},403);
+  await adminPost({csrf,op:'comment',status:'approved',id:commentId});
   assert.deepEqual((await call('review')).payload.comments,['Integration test']);
   await adminPost({csrf,op:'category',name:'رحلات طبيعية'});
-  await adminPost({csrf,op:'place',status:'approved',id:recordId('proposal'),name:'Test place',lat:'27.5',lon:'41.7',category:'رحلات طبيعية'});
+  await adminPost({csrf,op:'place',status:'approved',id:proposalId,name:'Test place',lat:'27.5',lon:'41.7',category:'رحلات طبيعية'});
   await adminPost({csrf,op:'place',name:'Admin place',lat:'27.6',lon:'41.8'});
   await adminPost({csrf,op:'content',home_title:'عنوان تجريبي',more_intro:'وصف المزيد'});
+  const redirect = await adminPost({csrf,op:'catalog-edit',place:'sample-key',name:'اسم جديد',
+    description:'معلومات جديدة',categories:'قسم أول\nقسم ثان',lat:'27.55',lon:'41.75'});
+  assert.match(redirect,/view=catalog.*place=sample-key/);
+  await adminPost({csrf,op:'catalog-edit',place:'managed-'+proposalId,name:'Test place',
+    description:'وصف معدل',categories:'رحلات طبيعية',lat:'27.5',lon:'41.7'});
   const published = (await call('community')).payload;
   assert.deepEqual(published.categories,['رحلات طبيعية']);
   assert.equal(published.places.length,2);
   assert.equal(published.places[0].category,'رحلات طبيعية');
+  assert.equal(published.places[0].note,'وصف معدل');
   assert.equal(published.content.home_title,'عنوان تجريبي');
   assert.equal(published.content.secret,undefined);
+  assert.deepEqual(published.placeEdits['sample-key'],{name:'اسم جديد',description:'معلومات جديدة',
+    categories:['قسم أول','قسم ثان'],point:[41.75,27.55]});
 }
 console.log('PASS: trips, SQLite ratings, moderation, anonymous aliases, bot checks and metrics.');

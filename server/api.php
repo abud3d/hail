@@ -216,6 +216,19 @@ try {
             throw $error;
         }
     }
+    if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 4) {
+        $db->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 4) {
+                $db->exec('CREATE TABLE IF NOT EXISTS community_place_edits (place TEXT PRIMARY KEY, data TEXT NOT NULL)');
+                $db->exec('PRAGMA user_version=4');
+            }
+            $db->exec('COMMIT');
+        } catch (Throwable $error) {
+            $db->exec('ROLLBACK');
+            throw $error;
+        }
+    }
     $action = $_GET['action'] ?? '';
     $method = $_SERVER['REQUEST_METHOD'];
     if ($method === 'GET' && $action === 'stream') streamTrip($db, $state, member($db));

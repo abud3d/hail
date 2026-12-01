@@ -11,15 +11,7 @@ const titles = {home:document.title, atlas:'خريطة حائل · دليل ال
 let mapTab = 'search', mapCategory = '';
 const mapTabTitles = {search: titles.atlas, saved: 'المحفوظات · دليل السياحة',
   contribute: 'المساهمات · دليل السياحة', more: 'المزيد · دليل السياحة'};
-const cityCategories = {
-  parks: 'الحدائق', landmarks: 'المعالم', lodging: 'السكن', health: 'الصحة',
-  shopping: 'التسوق', restaurants: 'المطاعم', cafes: 'المقاهي'
-};
-const naturalCategoryLabels = {
-  valleys: 'الشعبان والأودية', mountains: 'الجبال والقمم', faydat: 'فياض · تصنيف مبدئي',
-  hills: 'التلال والمرتفعات', dunes: 'النفود والكثبان', springs: 'العيون والينابيع',
-  natural: 'معالم طبيعية أخرى'
-};
+const {cityCategories,naturalCategoryLabels,mapWords} = HailCatalog;
 const mapCategories = {
   parks: /^(?:ال)?(?:حديقه|حديقة|حدائق|منتزه|منتزة|منتزهات|متنزه|متنزهات)$/u,
   landmarks: /^(?:ال)?(?:معالم|معلم|اثار|قلعه|قلعة|قصر|متحف|متاحف)$/u,
@@ -129,7 +121,7 @@ function renderNotes() {
   }));
 }
 
-let communityItems = [], communityRequest = 0, managedPlaces = [], managedCategories = [], baseData;
+let communityItems = [], communityRequest = 0, managedPlaces = [], managedCategories = [], placeEdits = {}, baseData;
 function renderCommunity() {
   const list = $('map-community-feed');
   const items = communityItems;
@@ -194,11 +186,6 @@ function showMapTab(tab) {
     void loadCommunity();
   }
   atlasMap.setVisible(route === 'atlas');
-}
-
-function mapWords(value) {
-  return HailData.normalize(value).replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim().split(/\s+/u).filter(Boolean);
 }
 
 function similarWord(a, b) {
@@ -270,17 +257,6 @@ function renderMapSearch() {
     link.textContent = 'أدوات بيانات الأماكن';
     notice.append(loading ? 'يجري تحميل الأماكن… ' : 'لا تتوفر بيانات الأماكن حاليًا. ', link);
   }
-}
-
-function placeId(place) {
-  const key = JSON.stringify([place.search, place.type, place.coordinates]);
-  let first = 2166136261, second = 5381;
-  for (let i = 0; i < key.length; i++) {
-    const code = key.charCodeAt(i);
-    first = Math.imul(first ^ code, 16777619);
-    second = Math.imul(second, 33) ^ code;
-  }
-  return (first >>> 0).toString(36) + '-' + (second >>> 0).toString(36);
 }
 
 function navigate(hash) {
@@ -363,68 +339,10 @@ function render() {
   $('page').textContent = `${page.toLocaleString('ar-SA-u-nu-arab')} من ${total.toLocaleString('ar-SA-u-nu-arab')}`;
 }
 
-function addCityPlaces(base) {
-  const combined = base.map(place => ({...place, categories: [...place.categories]}));
-  const byName = new Map();
-  for (const place of combined) {
-    if (place.type !== 'Point') continue;
-    const key = HailData.normalize(place.name);
-    const previous = byName.get(key) || [];
-    previous.push(place);
-    byName.set(key, previous);
-  }
-  const cityPoints = typeof hailCityPoints === 'undefined' ? [] : hailCityPoints;
-  const verifiedPoints = typeof hailVerifiedPoints === 'undefined' ? [] : hailVerifiedPoints;
-  for (const [category, name, lon, lat, aliases] of [...cityPoints, ...verifiedPoints]) {
-    const key = HailData.normalize(name);
-    const matches = byName.get(key) || [];
-    const same = matches.find(place => Math.abs(place.coordinates[0][0] - lon) < .001 &&
-      Math.abs(place.coordinates[0][1] - lat) < .001);
-    const label = cityCategories[category];
-    if (same) {
-      if (!same.categories.includes(label)) same.categories.push(label);
-      if (aliases) same.aliases = aliases;
-      continue;
-    }
-    const place = {name, type: 'Point', coordinates: [[lon, lat]], categories: [label], description: '', aliases};
-    combined.push(place);
-    matches.push(place);
-    byName.set(key, matches);
-  }
-  const existingNames = new Set(combined.map(place => mapWords(place.name).join(' ').replace(/ة/gu, 'ه')));
-  if (typeof hailNaturalPlaces !== 'undefined') {
-    for (const [category, name, lon, lat, source] of hailNaturalPlaces) {
-      const key = mapWords(name).join(' ').replace(/ة/gu, 'ه');
-      if (existingNames.has(key)) continue;
-      existingNames.add(key);
-      const attribution = source === 'OSM' ? 'OpenStreetMap' : 'GeoNames';
-      combined.push({
-        name, type: 'Point', coordinates: [[lon, lat]], categories: [naturalCategoryLabels[category]],
-        description: 'المصدر: ' + attribution + (category === 'faydat' ? ' · تصنيف مبدئي بحسب الاسم.' : '')
-      });
-    }
-  }
-  for (const item of managedPlaces) {
-    combined.push({name:item.name, managedId:Number(item.id), type:'Point', coordinates:[item.point],
-      categories:[item.category || 'أماكن مضافة'], description:item.note});
-  }
-  return combined;
-}
-
 function load(data) {
   baseData = data;
-  places = addCityPlaces(data.places).map(place => ({
-    ...place, search: HailData.normalize(place.name), aliasSearch: HailData.normalize(place.aliases || '')
-  }))
-    .sort((a, b) => collator.compare(a.name, b.name));
-  placesById = new Map();
-  for (const place of places) {
-    place.mapWords = mapWords([place.name, place.aliases, ...place.categories].join(' '));
-    place.id = place.managedId ? `managed-${place.managedId}` : placeId(place);
-    const base = place.id;
-    for (let suffix = 2; placesById.has(place.id); suffix++) place.id = base + '-' + suffix;
-    placesById.set(place.id, place);
-  }
+  places = HailCatalog.prepare(data.places,managedPlaces,placeEdits);
+  placesById = new Map(places.map(place=>[place.id,place]));
   atlasMap.setResults(places);
   const categories = [...new Set([...places.flatMap(place => place.categories), ...managedCategories])].sort(collator.compare);
   $('category').replaceChildren(new Option('جميع الأقسام', ''), ...categories.map(name => new Option(name, name)));
@@ -871,6 +789,7 @@ load({places: []});
 if (/^https?:$/.test(location.protocol)) {
   void HailCommunity.get().then(data => {
     if (!data) return;
+    placeEdits = data.placeEdits || {};
     managedPlaces = Array.isArray(data.places) ? data.places : [];
     managedCategories = Array.isArray(data.categories) ? data.categories : [];
     const chips = document.querySelector('.map-categories');
@@ -882,7 +801,7 @@ if (/^https?:$/.test(location.protocol)) {
       chip.textContent = category;
       chips.append(chip);
     }
-    if (managedPlaces.length || managedCategories.length) load(baseData);
+    if (managedPlaces.length || managedCategories.length || Object.keys(placeEdits).length) load(baseData);
   });
 }
 if (/^https?:$/.test(location.protocol)) loadSource();

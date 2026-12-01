@@ -73,8 +73,14 @@ function publicCommunity(PDO $db): array {
     foreach ($places as &$place) $place['point'] = json_decode($place['point'], true, flags: JSON_THROW_ON_ERROR);
     unset($place);
     $settings = array_column(query($db, "SELECT key,value FROM community_settings WHERE key<>'secret'")->fetchAll(), 'value', 'key');
-    return ['places'=>$places, 'content'=>$settings, 'proof'=>communityProof($db),
+    $edits = array_map(static fn ($value) => json_decode($value,true,flags:JSON_THROW_ON_ERROR),
+        array_column(query($db,'SELECT place,data FROM community_place_edits')->fetchAll(),'data','place'));
+    return ['places'=>$places, 'placeEdits'=>$edits, 'content'=>$settings, 'proof'=>communityProof($db),
         'categories'=>query($db, 'SELECT name FROM community_categories ORDER BY name')->fetchAll(PDO::FETCH_COLUMN)];
+}
+
+function adminUrl(string $view, array $params = []): string {
+    return '?'.http_build_query(['action'=>'admin','view'=>$view]+$params);
 }
 
 function admin(PDO $db, string $state, string $method): never {
@@ -121,6 +127,29 @@ function admin(PDO $db, string $state, string $method): never {
                 query($db,"INSERT INTO place_proposals(author,name,note,point,created,status,category) VALUES (?,?,?,?,?,'approved',?)",
                     [$author,$title,$note,encode($point),time(),$category]);
             }
+        } elseif ($op === 'catalog-edit') {
+            $place = placeId($_POST['place'] ?? null);
+            $title = cleanText($_POST['name'] ?? null,190);
+            $description = trim((string)($_POST['description'] ?? ''));
+            if ($description !== '') $description = cleanText($description,2000);
+            $raw = preg_split('/\R/u',trim((string)($_POST['categories'] ?? '')));
+            $categories = array_values(array_unique(array_map(static fn ($value) => cleanText($value,80),
+                array_filter($raw ?: [],static fn ($value) => trim($value) !== ''))));
+            if (count($categories)>12) fail(422,'أدخل حتى ١٢ تصنيفًا.');
+            $point = null;
+            if (isset($_POST['lon'],$_POST['lat'])) {
+                $point = coordinates([filter_var($_POST['lon'],FILTER_VALIDATE_FLOAT),
+                    filter_var($_POST['lat'],FILTER_VALIDATE_FLOAT)]);
+            }
+            if (str_starts_with($place,'managed-')) {
+                if (count($categories)>1) fail(422,'اختر قسمًا واحدًا لهذا المكان.');
+                if (!$point) fail(422,'إحداثيات المكان مطلوبة.');
+                query($db,"UPDATE place_proposals SET name=?,note=?,category=?,point=? WHERE id=? AND status='approved'",
+                    [$title,$description,$categories[0] ?? '',encode($point),substr($place,8)]);
+            } else {
+                query($db,'INSERT INTO community_place_edits VALUES (?,?) ON CONFLICT(place) DO UPDATE SET data=excluded.data',
+                    [$place,encode(['name'=>$title,'description'=>$description,'categories'=>$categories,'point'=>$point])]);
+            }
         } elseif ($op === 'content') {
             $db->beginTransaction();
             try {
@@ -136,12 +165,17 @@ function admin(PDO $db, string $state, string $method): never {
                 throw $error;
             }
         } else fail(422,'الإجراء غير صالح.');
-        header('Location: ?action=admin',true,303);
+        $view = match ($op) {
+            'comment'=>'comments', 'place'=>$id ? 'places' : 'add-place',
+            'category'=>'categories', 'content'=>'content', 'catalog-edit'=>'catalog',
+        };
+        $params = $op === 'catalog-edit' ? ['saved'=>1,'place'=>$place] : ['saved'=>1];
+        header('Location: '.adminUrl($view,$params),true,303);
         exit;
     }
     if ($method !== 'GET') fail(405,'طريقة الطلب غير مدعومة.');
     header('Content-Type: text/html; charset=utf-8');
-    header("Content-Security-Policy: default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+    header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self' https://www.google.com https://*.googleusercontent.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
     require __DIR__ . '/admin-view.php';
     exit;
 }
