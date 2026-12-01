@@ -27,15 +27,16 @@
   "description": "دليل سياحي بخريطة تفاعلية، يبدأ بمعالم حائل وشعبانها وجبالها ونفودها ومساراتها."
 }
 </script>
-<link rel="stylesheet" href="./site.css?v=0.3.3">
+<link rel="stylesheet" href="./site.css?v=0.3.4">
 <script defer src="./data.js"></script>
-<script defer src="./atlas.js?v=0.3.3"></script>
-<script defer src="./city-data.js?v=0.3.3"></script>
-<script defer src="./site.js?v=0.3.3"></script>
+<script defer src="./atlas.js?v=0.3.4"></script>
+<script defer src="./city-data.js?v=0.3.4"></script>
+<script defer src="./site.js?v=0.3.4"></script>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./app-icon-192.png">
 <meta name="theme-color" content="#124c45">
-<script defer src="./install.js?v=0.3.3"></script>
+<script defer src="./install.js?v=0.3.4"></script>
+<script defer src="./home-day.js?v=0.3.4"></script>
 </head>
 <body>
 <header><div class="wrap top"><a class="brand" href="#home">دليل السياحة</a><nav class="desktop-nav" aria-label="الأقسام"><a href="#atlas">الخريطة</a><a href="#listing">الأماكن</a><a href="#trails">المسارات</a></nav><button id="theme" type="button">تبديل المظهر</button></div></header>
@@ -61,6 +62,44 @@
       </div>
     </form>
   </div>
+  <section class="home-day" aria-labelledby="home-day-title">
+    <div class="section-head">
+      <div>
+        <h2 id="home-day-title">اليوم</h2>
+        <p class="home-dates"><time id="home-gregorian"></time><span id="home-hijri"></span></p>
+      </div>
+      <label>المدينة
+        <select id="home-city">
+          <option value="hail">حائل</option><option value="baqaa">بقعاء</option>
+          <option value="ghazalah">الغزالة</option><option value="riyadh">الرياض</option>
+          <option value="buraidah">بريدة</option><option value="madinah">المدينة المنورة</option>
+          <option value="makkah">مكة المكرمة</option><option value="jeddah">جدة</option>
+          <option value="dammam">الدمام</option><option value="abha">أبها</option>
+          <option value="tabuk">تبوك</option>
+        </select>
+      </label>
+    </div>
+    <div class="home-day-grid">
+      <section aria-labelledby="home-prayers-title">
+        <h3 id="home-prayers-title">مواقيت الصلاة</h3>
+        <p id="home-prayer-next" role="status">جارٍ تحميل المواقيت…</p>
+        <dl id="home-prayer-list" class="home-day-values"></dl>
+        <small><a href="https://aladhan.com/prayer-times-api">AlAdhan</a> · طريقة أم القرى</small>
+      </section>
+      <section aria-labelledby="home-weather-title">
+        <h3 id="home-weather-title">طقس اليوم</h3>
+        <p id="home-weather-summary" role="status">جارٍ تحميل الطقس…</p>
+        <dl id="home-weather-hours" class="home-day-values"></dl>
+        <small><a href="https://open-meteo.com/">Open-Meteo</a></small>
+      </section>
+    </div>
+    <section class="home-alerts" aria-labelledby="home-alerts-title">
+      <h3 id="home-alerts-title">تنبيهات الأرصاد لمنطقة حائل</h3>
+      <p id="home-alert-status" role="status">جارٍ التحقق من التنبيهات…</p>
+      <ul id="home-alert-list" hidden></ul>
+      <a href="https://www.ncm.gov.sa/ar/early-warning">الإنذار المبكر · المركز الوطني للأرصاد</a>
+    </section>
+  </section>
   <section class="home-directory" aria-labelledby="hail-destinations">
     <div class="section-head"><h2 id="hail-destinations">استكشف حائل</h2><a href="#listing">جميع الأماكن</a></div>
     <div class="home-category-grid">
@@ -220,7 +259,7 @@
     <button type="button" data-map-tab="contribute"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14v11H9l-4 4Z"/><path d="M9 9h6m-6 3h4"/></svg>المساهمات</button>
     <button type="button" data-map-tab="more"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h1m6 0h1m6 0h1"/></svg>المزيد</button>
   </nav>
-  <footer class="map-footer"><span><bdi>© 2026 Talal Aalali</bdi></span><span>الإصدار <bdi>v0.3.3</bdi></span></footer>
+  <footer class="map-footer"><span><bdi>© 2026 Talal Aalali</bdi></span><span>الإصدار <bdi>v0.3.4</bdi></span></footer>
 </section>
 <section id="catalog" aria-labelledby="listing" hidden>
   <div class="section-head"><h2 id="listing">المواقع والمسارات</h2>
@@ -281,7 +320,7 @@
   <a href="#listing"><span aria-hidden="true">▤</span>الأماكن</a>
   <a href="#trails"><span aria-hidden="true">⌁</span>المسارات</a>
 </nav>
-<footer class="wrap site-footer"><span><bdi>© 2026 Talal Aalali</bdi></span><span>الإصدار <bdi>v0.3.3</bdi></span></footer>
+<footer class="wrap site-footer"><span><bdi>© 2026 Talal Aalali</bdi></span><span>الإصدار <bdi>v0.3.4</bdi></span></footer>
 <template id="place-reviews-template">
   <details class="place-reviews">
     <summary>التقييم والتعليقات <span class="review-summary"></span></summary>

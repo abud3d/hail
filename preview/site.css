@@ -474,5 +474,18 @@ body[data-trip-live] #trip-map-attribution { bottom: env(safe-area-inset-bottom)
 @media (max-width: 48rem) {
   #atlas { --map-nav-edge: calc(4.5rem + env(safe-area-inset-bottom)); }
   #atlas .map-footer { display: none; }
-  #atlas .map-nav { inset-block-end: calc(.4rem + env(safe-area-inset-bottom)); }
+  #atlas .map-nav { inset-block-end: 0; }
 }
+
+.home-day { margin-block: 1.5rem; }
+.home-day .section-head { flex-wrap: wrap; }
+.home-dates { display: flex; flex-wrap: wrap; column-gap: .8rem; margin: .2rem 0; color: var(--muted); }
+.home-day-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: .75rem; }
+.home-day-grid > section, .home-alerts { padding: .85rem; border: 1px solid var(--line); border-radius: .85rem; background: var(--panel); }
+.home-day h3 { margin: 0; }
+.home-alerts { margin-block-start: .75rem; }
+.home-alerts ul { padding-inline-start: 1.25rem; }
+.home-alerts li + li { margin-block-start: .4rem; }
+.home-day-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.2rem, 1fr)); gap: .45rem; }
+.home-day-values div { padding: .35rem; background: var(--bg); border-radius: .45rem; text-align: center; }
+.home-day-values dd { margin: 0; font-weight: 700; }
