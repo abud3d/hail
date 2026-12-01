@@ -27,3 +27,9 @@ CREATE TABLE IF NOT EXISTS place_comments (
   comment TEXT NOT NULL, created INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS place_comments_place ON place_comments(place,id DESC);
+
+CREATE TABLE IF NOT EXISTS place_proposals (
+  id INTEGER PRIMARY KEY, author TEXT NOT NULL REFERENCES review_users(id),
+  name TEXT NOT NULL, note TEXT NOT NULL, point TEXT NOT NULL, created INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending'
+);

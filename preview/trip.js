@@ -14,7 +14,7 @@ let followWatch, followingRoute = false, ownHeading = 0, routeChoices = [], sele
 let invite = location.hash.slice(1);
 let account, trip, sharingTimer, sending, sharingGeneration = 0, locating = false, meetingMode = false;
 let routePoints = [], routedDestination, routeRequest = 0;
-const map = createAtlas({prefix: 'trip-', onMapPoint: selectPoint});
+const map = createAtlas({prefix: 'trip-', onMapPoint: selectPoint, onRouteSelect: applyRoute});
 map.setVisible(true);
 el('trip-pick-stop').addEventListener('click', () => {
   el('trip-atlas-view').scrollIntoView({block: 'center', behavior: 'smooth'});
@@ -176,7 +176,7 @@ function drawMap(stops, frame = false) {
   const shapes = stops.map((stop, index) => ({coordinates: [stop.point], color: '#9a5515', label: format.format(index + 1)}));
   if (stops.length > 1) shapes.unshift({coordinates: stops.map(stop => stop.point), color: '#cc945a'});
   routeChoices.forEach((path, index) => {
-    if (index !== selectedRoute) shapes.push({coordinates: path.geometry.coordinates, route: 'alternative'});
+    if (index !== selectedRoute) shapes.push({coordinates: path.geometry.coordinates, route: 'alternative', routeIndex: index});
   });
   if (routePoints.length > 1) shapes.push({coordinates: routePoints, route: 'primary'});
   if (trip?.meeting) shapes.push({coordinates: [trip.meeting.point], color: '#1c1728'});

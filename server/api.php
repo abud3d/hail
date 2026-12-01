@@ -181,14 +181,31 @@ try {
     $db = new PDO('sqlite:' . $state . '/hail.sqlite', options: [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $db->exec('PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;');
-    if ((int)$db->query('PRAGMA user_version')->fetchColumn() === 0) {
+    if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 2) {
         $db->exec('PRAGMA journal_mode=WAL;');
-        $db->exec(file_get_contents(__DIR__ . '/trips.sql'));
-        $db->exec('PRAGMA user_version=1;');
+        $db->exec('BEGIN IMMEDIATE');
+        try {
+            $db->exec(file_get_contents(__DIR__ . '/trips.sql'));
+            $columns = $db->query('PRAGMA table_info(place_ratings)')->fetchAll(PDO::FETCH_COLUMN, 1);
+            if (!in_array('updated', $columns, true)) {
+                $db->exec('ALTER TABLE place_ratings ADD COLUMN updated INTEGER NOT NULL DEFAULT 0');
+            }
+            $db->exec('CREATE INDEX IF NOT EXISTS place_ratings_updated ON place_ratings(updated DESC)');
+            $db->exec('CREATE INDEX IF NOT EXISTS place_comments_created ON place_comments(created DESC)');
+            $db->exec('PRAGMA user_version=2; COMMIT;');
+        } catch (Throwable $error) {
+            $db->exec('ROLLBACK');
+            throw $error;
+        }
     }
     $action = $_GET['action'] ?? '';
     $method = $_SERVER['REQUEST_METHOD'];
     if ($method === 'GET' && $action === 'stream') streamTrip($db, $state, member($db));
+    if ($method === 'GET' && $action === 'contributions') {
+        reply(['items' => query($db, "SELECT place, 'rating' AS kind, rating AS value, updated AS time FROM place_ratings
+            UNION ALL SELECT place, 'comment' AS kind, comment AS value, created AS time FROM place_comments
+            ORDER BY time DESC LIMIT 60")->fetchAll()]);
+    }
     if ($method === 'GET' && $action === 'review') reply(reviews($db, placeId($_GET['place'] ?? null), reviewUser($db, false)));
     if ($method !== 'POST' || stripos($_SERVER['CONTENT_TYPE'] ?? '', 'application/json') !== 0) {
         fail(405, 'طريقة الطلب غير مدعومة.');
@@ -199,14 +216,25 @@ try {
     catch (JsonException) { fail(400, 'الطلب غير صالح.'); }
     if (!is_array($input)) fail(400, 'الطلب غير صالح.');
 
+    if ($action === 'proposal') {
+        $name = cleanText($input['name'] ?? null, 80);
+        $note = $input['note'] ?? '';
+        $note = $note === '' ? '' : cleanText($note, 500);
+        $point = coordinates($input['point'] ?? null);
+        $author = reviewUser($db, true);
+        query($db, 'INSERT INTO place_proposals (author,name,note,point,created) VALUES (?,?,?,?,?)',
+            [$author, $name, $note, encode($point), time()]);
+        reply(['ok' => true], 201);
+    }
+
     if ($action === 'review') {
         $place = placeId($input['place'] ?? null);
         $author = reviewUser($db, true);
         if (array_key_exists('rating', $input)) {
             $rating = $input['rating'];
             if (!is_int($rating) || $rating < 1 || $rating > 5) fail(422, 'اختر من نجمة إلى خمس نجوم.');
-            query($db, 'INSERT INTO place_ratings VALUES (?,?,?) ON CONFLICT(place,author) DO UPDATE SET rating=excluded.rating',
-                [$place, $author, $rating]);
+            query($db, 'INSERT INTO place_ratings (place,author,rating,updated) VALUES (?,?,?,?) ON CONFLICT(place,author) DO UPDATE SET rating=excluded.rating,updated=excluded.updated',
+                [$place, $author, $rating, time()]);
         } else {
             $comment = cleanText($input['comment'] ?? null, 500);
             $posted = (int)query($db, 'SELECT MAX(created) FROM place_comments WHERE place=? AND author=?', [$place, $author])->fetchColumn();

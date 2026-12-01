@@ -120,6 +120,46 @@ function renderNotes() {
   }));
 }
 
+let communityItems = [], communityRequest = 0;
+function renderCommunity() {
+  const list = $('map-community-feed');
+  const items = communityItems.filter(item => placesById.has(item.place));
+  list.replaceChildren(...items.map(item => {
+    const place = placesById.get(item.place);
+    const row = document.createElement('li');
+    const link = document.createElement('a');
+    link.href = '#place/' + place.id;
+    link.textContent = place.name;
+    const detail = document.createElement('p');
+    detail.textContent = item.kind === 'rating' ? '★ ' + Number(item.value).toLocaleString('ar-SA') + '/٥' : item.value;
+    row.append(link, detail);
+    if (item.time > 0) {
+      const date = new Date(item.time * 1000);
+      const time = document.createElement('time');
+      time.dateTime = date.toISOString();
+      time.textContent = new Intl.DateTimeFormat('ar-SA', {dateStyle:'medium', timeStyle:'short'}).format(date);
+      row.append(time);
+    }
+    return row;
+  }));
+  $('map-community-status').textContent = items.length ? '' : 'لا توجد تقييمات أو تعليقات للمواقع المعروضة بعد.';
+}
+
+async function loadCommunity() {
+  const requestId = ++communityRequest;
+  $('map-community-status').textContent = 'يجري تحميل المساهمات…';
+  try {
+    const response = await fetch('./api.php?action=contributions', {cache:'no-store', signal:AbortSignal.timeout(12000)});
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    if (requestId !== communityRequest) return;
+    communityItems = Array.isArray(data.items) ? data.items : [];
+    renderCommunity();
+  } catch {
+    if (requestId === communityRequest) $('map-community-status').textContent = 'تعذّر تحميل التقييمات والتعليقات.';
+  }
+}
+
 function showMapTab(tab) {
   if (tab !== 'search') pickingNote = false;
   mapTab = tab;
@@ -134,7 +174,11 @@ function showMapTab(tab) {
   if (tab === 'saved') renderSaved();
   else atlasMap.setSavedView(null);
   $('atlas').dataset.mapTab = tab;
-  if (tab === 'contribute') renderNotes();
+  if (tab === 'contribute') {
+    $('map-local-notes').hidden = !notes.length;
+    renderNotes();
+    void loadCommunity();
+  }
   atlasMap.setVisible(route === 'atlas');
 }
 
@@ -528,6 +572,7 @@ function showImport(data) {
   initialized = true;
   loading = false;
   load(data);
+  if (route === 'atlas' && mapTab === 'contribute' && communityItems.length) renderCommunity();
   const format = number => number.toLocaleString('ar-SA-u-nu-arab');
   $('status').textContent = `تم تحميل ${format(data.places.length)} سجلًا · دُمج ${format(data.merged)} · تعذرت قراءة ${format(data.skipped)}.`;
 }
@@ -708,23 +753,34 @@ $('map-note-gps').addEventListener('click', () => {
     $('map-note-status').textContent = 'تعذر تحديد موقعك. حدد المكان على الخريطة.';
   }, {enableHighAccuracy: true, timeout: 12000});
 });
-$('map-note-form').addEventListener('submit', event => {
+$('map-add-place').addEventListener('click', () => {
+  const panel = $('map-place-proposal');
+  panel.hidden = !panel.hidden;
+  $('map-add-place').setAttribute('aria-expanded', String(!panel.hidden));
+  if (!panel.hidden) $('map-proposal-name').focus();
+});
+$('map-note-form').addEventListener('submit', async event => {
   event.preventDefault();
-  const text = $('map-note').value.trim();
-  if (!text) return;
-  if (!notePoint) {
-    $('map-note-status').textContent = 'حدد موقع المساهمة أولًا.';
-    return;
-  }
-  const item = {text, point: notePoint, time: Date.now()};
-  if (!writeLocalList('hail-map-notes', [item, ...notes])) {
-    $('map-note-status').textContent = 'تعذر حفظ الملاحظة في هذا المتصفح.';
-    return;
-  }
-  notes.unshift(item);
-  $('map-note').value = '';
-  $('map-note-status').textContent = 'حُفظت المساهمة على هذا الجهاز.';
-  renderNotes();
+  const name = $('map-proposal-name').value.trim();
+  const note = $('map-note').value.trim();
+  const message = $('map-note-status');
+  if (!name) return;
+  if (!notePoint) { message.textContent = 'حدد الموقع أولًا.'; return; }
+  const send = event.currentTarget.querySelector('button[type="submit"]');
+  send.disabled = true;
+  try {
+    const response = await fetch('./api.php?action=proposal', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({name, note, point:notePoint}), signal:AbortSignal.timeout(12000)
+    });
+    if (!response.ok) throw new Error();
+    $('map-proposal-name').value = '';
+    $('map-note').value = '';
+    notePoint = undefined;
+    $('map-note-place').textContent = '';
+    message.textContent = 'أُرسل المكان للمراجعة.';
+  } catch { message.textContent = 'تعذّر إرسال الاقتراح. احتفظت الواجهة بما أدخلته.'; }
+  finally { send.disabled = false; }
 });
 
 const linkedMapSearch = new URLSearchParams(location.search).get('map-search');

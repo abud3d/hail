@@ -93,4 +93,10 @@ assert.equal(shared.payload.rating, 0);
 assert.equal(shared.payload.total, 1);
 assert.equal(shared.payload.average, 4);
 assert.deepEqual(shared.payload.comments, ['Integration test']);
+const feed = (await call('contributions')).payload.items.filter(item => item.place === place);
+assert.equal(feed.length, 2);
+assert.ok(feed.some(item => item.kind === 'rating' && item.value === 4 && item.time > 0));
+assert.ok(feed.some(item => item.kind === 'comment' && item.value === 'Integration test'));
+await call('proposal', {cookie, expected: 201, data: {name: 'Test place', note: '', point: [41.7, 27.5]}});
+
 console.log('PASS: SQLite reviews, invite, independent live streams, GPS sharing and stop, organizer authorization and station advancement.');

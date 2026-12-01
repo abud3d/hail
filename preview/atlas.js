@@ -1,6 +1,6 @@
 'use strict';
 
-function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, nearbyPlaces, onSelect, onMapPoint} = {}) {
+function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, nearbyPlaces, onSelect, onMapPoint, onRouteSelect} = {}) {
   const element = id => document.getElementById(prefix + id);
   const view = element('atlas-view');
   const canvas = element('atlas-points');
@@ -25,8 +25,8 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   const listPage = 30;
   let position, selected, inView = [], shown = 0;
   let center = project([41.69, 27.52]);
-  let routePoints = [], routeAlternatives = [], routes = [], routeRequest = 0, savedView = '';
-  let savedMarkers = null, searchView, watchId, following = false, heading = 0, rotation = 0;
+  let routePoints = [], routeAlternatives = [], routeHits = [], primaryPixels = [], routeProfile, routes = [], routeRequest = 0, savedView = '';
+  let savedMarkers = null, searchView, watchId, following = false, heading = 0, rotation = 0, northUp = false;
   const resultsFor = places => places.map(place => ({place, points: place.coordinates.map(project)}));
   if (!prefix) {
     try {
@@ -217,6 +217,8 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     rotation = 0;
     surface?.classList.remove('driver-perspective');
     element('map-navigation').hidden = true;
+    element('map-navigation-metrics').hidden = true;
+    element('map-attribution').open = true;
     element('atlas').removeAttribute('data-navigating');
   }
 
@@ -230,7 +232,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   }
 
   function frameVehicle(point, bearing) {
-    rotation = -bearing;
+    rotation = northUp ? 0 : -bearing;
     if (!pointers.size) surface?.classList.add('driver-perspective');
     const world = size * 2 ** zoom;
     const offset = Math.min(view.clientWidth, view.clientHeight) * .18 / world;
@@ -282,6 +284,11 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     const panel = element('map-navigation');
     const message = element('map-navigation-status');
     panel.hidden = false;
+    element('map-navigation-metrics').hidden = false;
+    element('map-attribution').open = false;
+    northUp = false;
+    element('map-navigation-north').setAttribute('aria-pressed', 'false');
+    element('map-navigation-north').textContent = 'الشمال';
     element('atlas').setAttribute('data-navigating', '');
     element('map-navigation-overview').textContent = 'عرض المسار كاملًا';
     message.textContent = 'متابعة المسار إلى ' + selected.name;
@@ -299,11 +306,13 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
       position = coords;
       if (following) followVehicle();
       message.textContent = 'متابعة المسار إلى ' + selected.name;
+      updateNavigationMetrics();
       draw(false);
     }, () => {
       if (watchId != null) message.textContent = 'تعذر تحديث موقعك حاليًا. المسار ما زال ظاهرًا.';
     }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 2000});
     followVehicle();
+    updateNavigationMetrics();
     draw(false);
   }
 
@@ -311,24 +320,71 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     if (!routePoints.length) return;
     rotation = 0;
     surface?.classList.remove('driver-perspective');
-    fit([project([position.longitude, position.latitude]), ...routePoints, project(selected.coordinates[0])]);
+    fit([project([position.longitude, position.latitude]), ...routePoints,
+      ...routeAlternatives.flatMap(alternative => alternative.points), project(selected.coordinates[0])]);
+  }
+
+  function buildRouteProfile(route) {
+    let walked = 0;
+    const lengths = routePoints.map((point, index) => {
+      if (index) walked += Math.hypot(point[0] - routePoints[index - 1][0], point[1] - routePoints[index - 1][1]);
+      return walked;
+    });
+    let threshold = 0;
+    const steps = (route.legs || []).flatMap(leg => leg.steps || []).map(step => {
+      threshold += step.distance || 0;
+      return {until: threshold, name: step.name || step.ref || ''};
+    });
+    return {route, lengths, total: walked, steps};
+  }
+
+  function updateNavigationMetrics() {
+    if (!routeProfile || !position || watchId == null) return;
+    const {route, lengths, total, steps} = routeProfile;
+    const [x, y] = project([position.longitude, position.latitude]);
+    let best = Infinity, travelled = 0;
+    for (let i = 1; i < routePoints.length; i++) {
+      const [a, b] = routePoints[i - 1];
+      const dx = routePoints[i][0] - a, dy = routePoints[i][1] - b;
+      const fraction = Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy || 1)));
+      const gap = Math.hypot(x - a - dx * fraction, y - b - dy * fraction);
+      if (gap < best) {
+        best = gap;
+        travelled = lengths[i - 1] + fraction * (lengths[i] - lengths[i - 1]);
+      }
+    }
+    const portion = total ? Math.min(1, travelled / total) : 0;
+    const currentStep = steps.find(step => step.until > route.distance * portion);
+    element('map-navigation-street').textContent = currentStep?.name || 'الطريق إلى ' + selected.name;
+    element('map-nav-remaining').textContent = formatDistance(route.distance * (1 - portion));
+    element('map-nav-eta').textContent = format.format(Math.ceil(route.duration * (1 - portion) / 60)) + ' د';
+    element('map-nav-speed').textContent = Number.isFinite(position.speed) && position.speed >= 0
+      ? format.format(Math.round(position.speed * 3.6)) + ' كم/س' : '—';
   }
 
   function selectRoute(index) {
     const route = routes[index];
     if (!route) return;
     routePoints = route.geometry.coordinates.map(project);
-    routeAlternatives = routes.filter(item => item !== route).map(item => item.geometry.coordinates.map(project));
+    routeAlternatives = routes.flatMap((item, routeIndex) => routeIndex === index ? []
+      : [{routeIndex, points: item.geometry.coordinates.map(project)}]);
+    routeProfile = buildRouteProfile(route);
+    element('map-route-choice').value = String(index);
     const message = element('map-route-status');
     message.textContent = `إلى ${selected.name} · ${formatDistance(route.distance)} · نحو ${format.format(Math.ceil(route.duration / 60))} دقيقة بالسيارة.`;
     if (route.snapped > 100) message.textContent += ` نهاية مسار الطريق تبعد ${formatDistance(route.snapped)} عن العلامة.`;
-    showRouteOverview();
+    if (watchId != null) updateNavigationMetrics();
+    if (watchId != null && following) {
+      followVehicle();
+      draw(false);
+    } else showRouteOverview();
   }
 
   function resetRoute() {
     stopNavigation();
     routeRequest++;
     routePoints = [];
+    routeProfile = null;
     routeAlternatives = [];
     routes = [];
     const start = element('map-route-start');
@@ -373,7 +429,7 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
       const destinationPoint = [lon, lat];
       const waypoints = [start, destinationPoint].map(point => point.map(n => n.toFixed(6)).join(',')).join(';');
       const response = await fetch('https://routing.openstreetmap.de/routed-car/route/v1/driving/' +
-        waypoints + '?overview=full&geometries=geojson&alternatives=true', {
+        waypoints + '?overview=full&geometries=geojson&alternatives=true&steps=true', {
         credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(12000)
       });
       if (!response.ok) throw new Error('route');
@@ -478,12 +534,19 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
       return [dx + width / 2, dy + height / 2];
     };
     hits = [];
+    routeHits = [];
+    primaryPixels = [];
     const visiblePresence = new Set();
     const visibleResults = watchId == null ? savedMarkers ?? results : results.filter(item => item.place === selected);
     for (const {place,points} of visibleResults) {
       const pixels = points.map(pixel);
       if (!onScreen(pixels, width, height)) continue;
-      if (place.route) { strokeRoute(pixels, place.route === 'primary'); continue; }
+      if (place.route) {
+        strokeRoute(pixels, place.route === 'primary');
+        if (place.route === 'primary') primaryPixels = pixels;
+        else if (Number.isInteger(place.routeIndex)) routeHits.push({pixels, index: place.routeIndex, external: true});
+        continue;
+      }
       if (pixels.length === 1) {
         const [[x,y]] = pixels;
         if (place.vehicle) {
@@ -543,8 +606,15 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     for (const [id, badge] of presenceMarkers) {
       if (!visiblePresence.has(id)) { badge.remove(); presenceMarkers.delete(id); }
     }
-    for (const alternative of routeAlternatives) strokeRoute(alternative.map(pixel), false);
-    strokeRoute(routePoints.map(pixel), true);
+    for (const alternative of routeAlternatives) {
+      const pixels = alternative.points.map(pixel);
+      routeHits.push({pixels, index: alternative.routeIndex, external: false});
+      strokeRoute(pixels, false);
+    }
+    if (routePoints.length) {
+      primaryPixels = routePoints.map(pixel);
+      strokeRoute(primaryPixels, true);
+    }
     if (position && !savedMarkers) {
       const [pixelX, pixelY] = pixel(project([position.longitude, position.latitude]));
       const radius = Math.min(Math.hypot(width, height) * 2,
@@ -642,6 +712,22 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     drag = remaining ? {...remaining, moved: true} : null;
     if (!click) { updateList(); saveView(); return; }
     const {left, top} = canvas.getBoundingClientRect();
+    let alternative, routeDistance = 12;
+    const pointerX = event.clientX - left, pointerY = event.clientY - top;
+    function distanceToLine(pixels) {
+      let gap = Infinity;
+      for (let i = 1; i < pixels.length; i++) gap = Math.min(gap, distance(pointerX, pointerY, pixels[i - 1], pixels[i]));
+      return gap;
+    }
+    for (const candidate of routeHits) {
+      const gap = distanceToLine(candidate.pixels);
+      if (gap < routeDistance) { alternative = candidate; routeDistance = gap; }
+    }
+    if (alternative && routeDistance + 2 < distanceToLine(primaryPixels)) {
+      if (alternative.external) onRouteSelect?.(alternative.index);
+      else selectRoute(alternative.index);
+      return;
+    }
     let nearest, best = 13;
     for (const {place, pixels} of hits) {
       for (let i = 0; i < pixels.length; i++) {
@@ -706,6 +792,13 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
     element('map-navigation-overview').textContent = 'عرض المسار كاملًا';
     zoom = limitZoom(18);
     followVehicle();
+    draw(false);
+  });
+  element('map-navigation-north')?.addEventListener('click', event => {
+    northUp = !northUp;
+    event.currentTarget.setAttribute('aria-pressed', String(northUp));
+    event.currentTarget.textContent = northUp ? 'اتجاه السيارة' : 'الشمال';
+    if (following && position) followVehicle();
     draw(false);
   });
   element('map-navigation-zoom-in')?.addEventListener('click', () => changeZoom(1));
