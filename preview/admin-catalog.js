@@ -6,16 +6,19 @@
   const source = 'https://www.google.com/maps/d/kml?mid=18fBeGiAoVbLTGNcJoXR2NQUpuaInXepi&forcekml=1';
   const params = new URLSearchParams(location.search);
   const editor = get('catalog-editor');
-  const form = editor.querySelector('form');
+  const form = editor?.querySelector('form');
+  const inventory = get('catalog-category-list');
+  const onlySource = get('admin-catalog')?.dataset.sourceOnly === 'true';
   const category = get('catalog-category');
   const search = get('catalog-search');
   const sorting = get('catalog-sort');
   const pageSize = 30;
   let base = [], catalog = [], managed = [], edits = {}, configuredCategories = [];
   let page = 0, fileChosen = false, selectedId = params.get('place');
+  let requestedCategory = params.get('category') || '';
 
   function showEditor(place, focus) {
-    if (!place) return;
+    if (!place || !form) return;
     selectedId = place.id;
     editor.hidden = false;
     form.elements.place.value = place.id;
@@ -39,6 +42,7 @@
   function render() {
     const query = HailData.normalize(search.value);
     const rows = catalog.filter(place =>
+      (!onlySource || !place.managedId) &&
       (!category.value || place.categories.includes(category.value)) &&
       (!query || [place.name,place.aliases || '',place.description || ''].some(text=>HailData.normalize(text).includes(query))));
     if (sorting.value === 'reverse') rows.reverse();
@@ -56,11 +60,15 @@
         row.append(field);
       }
       const action = document.createElement('td');
-      const edit = document.createElement('button');
-      edit.type = 'button';
+      const edit = document.createElement(form ? 'button' : 'a');
       edit.textContent = 'تعديل';
       edit.setAttribute('aria-label','تعديل ' + place.name);
-      edit.addEventListener('click',()=>showEditor(place,true));
+      if (form) {
+        edit.type = 'button';
+        edit.addEventListener('click',()=>showEditor(place,true));
+      } else {
+        edit.href = '?action=admin&view=catalog&place=' + encodeURIComponent(place.id);
+      }
       action.append(edit);
       row.append(action);
       return row;
@@ -69,12 +77,34 @@
 
   function reload() {
     catalog = HailCatalog.prepare(base,managed,edits);
-    const active = category.value;
-    const names = [...new Set([...catalog.flatMap(place=>place.categories),...configuredCategories])].sort(collator.compare);
+    const counts = new Map();
+    for (const place of catalog) {
+      if (onlySource && place.managedId) continue;
+      for (const name of new Set(place.categories)) counts.set(name,(counts.get(name) || 0)+1);
+    }
+    const names = [...new Set([
+      ...counts.keys(), ...configuredCategories,
+      ...Object.values(HailCatalog.cityCategories), ...Object.values(HailCatalog.naturalCategoryLabels)
+    ])].sort(collator.compare);
+    if (inventory) {
+      inventory.replaceChildren(...names.map(name=>{
+        const row = document.createElement('li');
+        const link = document.createElement('a');
+        const count = document.createElement('span');
+        link.href = '?action=admin&view=catalog&category=' + encodeURIComponent(name);
+        link.textContent = name;
+        count.textContent = (counts.get(name) || 0) + ' مكان';
+        row.append(link,count);
+        return row;
+      }));
+      return;
+    }
+    const active = requestedCategory || category.value;
     category.replaceChildren(new Option('جميع التصنيفات',''),...names.map(name=>new Option(name,name)));
     category.value = names.includes(active) ? active : '';
+    if (category.value) requestedCategory = '';
     render();
-    if (editor.hidden || document.activeElement === document.body) {
+    if (editor && (editor.hidden || document.activeElement === document.body)) {
       showEditor(catalog.find(place=>place.id === selectedId),false);
     }
   }
@@ -83,11 +113,11 @@
     return (name.endsWith('.json') ? HailData.readJson(text) : HailData.readKml(text)).places;
   }
 
-  for (const field of [category,search,sorting]) {
-    field.addEventListener('input',()=>{ page=0; render(); });
+  for (const field of [category,search,sorting].filter(Boolean)) {
+    field.addEventListener('input',()=>{ page=0; requestedCategory=''; render(); });
   }
-  get('catalog-prev').addEventListener('click',()=>{ page--; render(); });
-  get('catalog-next').addEventListener('click',()=>{ page++; render(); });
+  get('catalog-prev')?.addEventListener('click',()=>{ page--; render(); });
+  get('catalog-next')?.addEventListener('click',()=>{ page++; render(); });
   get('catalog-file').addEventListener('change',async event=>{
     const file = event.currentTarget.files[0];
     if (!file) return;
@@ -109,7 +139,7 @@
     edits = data.placeEdits || {};
     configuredCategories = data.categories || [];
     reload();
-  }).catch(()=>{ get('catalog-count').textContent += ' · تعذّر تحميل تعديلات الخادم.'; });
+  }).catch(()=>{ get('catalog-status').append(' تعذّر تحميل تعديلات الخادم.'); });
   get('catalog-status').textContent = 'يجري تحميل الخريطة المصدر…';
   void fetch(source,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)}).then(async response=>{
     if (!response.ok) throw new Error();

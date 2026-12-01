@@ -28,6 +28,9 @@ $offset = ($page-1)*30;
 $filter = $_GET['status'] ?? '';
 $filterLabels = [''=>'الكل','pending'=>'قيد المراجعة','approved'=>'معتمد','rejected'=>'مرفوض'];
 if (!is_string($filter) || !isset($filterLabels[$filter])) $filter = '';
+$sourcePlaces = $view === 'places' && in_array($filter,['','approved'],true);
+$showCatalog = $view === 'catalog' || $sourcePlaces;
+$showCatalogData = $showCatalog || $view === 'categories';
 if (in_array($view,['overview','comments','places'],true)) {
     $tables = ['comments'=>'place_comments','places'=>'place_proposals'];
     foreach ($tables as $key=>$table) {
@@ -67,11 +70,11 @@ if ($view === 'stats') {
 <html lang="ar" dir="rtl">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title><?=e($title)?> · إدارة دليل السياحة والكشتات</title>
-<link rel="stylesheet" href="./admin.css?v=0.3.8">
-<?php if ($view === 'catalog'): ?>
-<script defer src="./data.js"></script><script defer src="./city-data.js?v=0.3.8"></script>
-<script defer src="./natural-places.js?v=0.3.8"></script><script defer src="./catalog-data.js?v=0.3.8"></script>
-<script defer src="./admin-catalog.js?v=0.3.8"></script>
+<link rel="stylesheet" href="./admin.css?v=0.3.9">
+<?php if ($showCatalogData): ?>
+<script defer src="./data.js"></script><script defer src="./city-data.js?v=0.3.9"></script>
+<script defer src="./natural-places.js?v=0.3.9"></script><script defer src="./catalog-data.js?v=0.3.9"></script>
+<script defer src="./admin-catalog.js?v=0.3.9"></script>
 <?php endif; ?></head>
 <body class="admin-page">
 <div class="admin-shell">
@@ -104,41 +107,14 @@ if ($view === 'stats') {
   <tr><th scope="row"><?=e($metricNames[$entry['metric']] ?? (str_starts_with($entry['metric'],'category:custom:') ? 'التصنيف · '.substr($entry['metric'],16) : $entry['metric']))?></th><td><?=e($entry['total'])?></td></tr>
   <?php endforeach; ?></tbody></table>
   <?php endif; ?></section>
-<?php elseif ($view === 'catalog'): ?>
-<section class="admin-card" id="admin-catalog">
-  <div class="catalog-filters">
-    <label>بحث الاسم أو الوصف<input id="catalog-search" type="search" maxlength="190"></label>
-    <label>التصنيف<select id="catalog-category"></select></label>
-    <label>الفرز<select id="catalog-sort"><option value="name">الاسم تصاعديًا</option><option value="reverse">الاسم تنازليًا</option><option value="category">التصنيف</option></select></label>
-    <label>فتح نسخة KML أو JSON محلية<input id="catalog-file" type="file" accept=".kml,.json"></label>
-  </div>
-  <p id="catalog-status" role="status"></p>
-  <p id="catalog-count" aria-live="polite"></p>
-  <div class="catalog-table"><table><thead><tr><th scope="col">المكان</th><th scope="col">التصنيفات</th><th scope="col">النوع</th><th scope="col">الإجراء</th></tr></thead><tbody id="catalog-rows"></tbody></table></div>
-  <nav class="admin-tools" aria-label="صفحات الأماكن"><button type="button" id="catalog-prev">السابق</button><button type="button" id="catalog-next">التالي</button></nav>
-</section>
-<section class="admin-card" id="catalog-editor" hidden>
-  <h2>تعديل بيانات المكان</h2>
-  <form method="post">
-    <input type="hidden" name="csrf" value="<?=e($csrf)?>"><input type="hidden" name="op" value="catalog-edit">
-    <input type="hidden" name="place">
-    <label>اسم المكان<input name="name" maxlength="190" required></label>
-    <label>التصنيفات، كل تصنيف في سطر<textarea name="categories" maxlength="970"></textarea></label>
-    <label>الوصف<textarea name="description" maxlength="2000"></textarea></label>
-    <div id="catalog-coordinates" class="catalog-filters">
-      <label>خط العرض<input name="lat" type="number" min="-90" max="90" step="any"></label>
-      <label>خط الطول<input name="lon" type="number" min="-180" max="180" step="any"></label>
-    </div>
-    <div class="admin-tools"><button type="submit" class="admin-primary">حفظ التعديل</button><a id="catalog-map-link" target="_blank" rel="noopener">فتح المكان في الموقع</a></div>
-  </form>
-</section>
 <?php elseif ($view === 'comments' || $view === 'places'): ?>
 <nav class="admin-filters" aria-label="تصفية حسب الحالة">
 <?php foreach ($filterLabels as $status=>$label): ?>
 <a href="<?=e(adminUrl($view,['status'=>$status]))?>"<?= $status === $filter ? ' aria-current="page"' : '' ?>><?=e($label)?></a>
 <?php endforeach; ?>
 </nav>
-<?php if (!$rows): ?><p class="admin-card">لا توجد سجلات مطابقة.</p><?php endif; ?>
+<?php if ($view === 'places'): ?><h2>المقترحات والأماكن المضافة من اللوحة</h2><?php endif; ?>
+<?php if (!$rows): ?><p class="admin-card"><?= $view === 'places' ? 'لا توجد مقترحات أو أماكن مضافة من اللوحة بهذه الحالة.' : 'لا توجد تعليقات بهذه الحالة.' ?></p><?php endif; ?>
 <?php if ($view === 'comments'): ?>
 <?php foreach ($rows as $row): ?>
 <article class="admin-card">
@@ -188,7 +164,12 @@ if ($view === 'stats') {
 </section>
 <?php elseif ($view === 'categories'): ?>
 <section class="admin-card">
-<ul><?php foreach ($categories as $category): ?><li><?=e($category)?></li><?php endforeach; ?></ul>
+<h2>الأقسام الموجودة</h2>
+<p id="catalog-status" role="status">يجري تحميل تصنيفات الخريطة…</p>
+<ul id="catalog-category-list" class="category-inventory">
+  <?php foreach ($categories as $category): ?><li><a href="<?=e(adminUrl('catalog',['category'=>$category]))?>"><?=e($category)?></a></li><?php endforeach; ?>
+</ul>
+<label>فتح نسخة KML أو JSON محلية<input id="catalog-file" type="file" accept=".kml,.json"></label>
 <form method="post" class="admin-tools">
 <input type="hidden" name="csrf" value="<?=e($csrf)?>"><input type="hidden" name="op" value="category">
 <label>اسم القسم<input name="name" maxlength="60" required></label><button>إضافة قسم</button>
@@ -203,6 +184,38 @@ if ($view === 'stats') {
 <?php endforeach; ?>
 <button>حفظ المحتوى</button>
 </form></section>
+<?php endif; ?>
+<?php if ($showCatalog): ?>
+<section class="admin-card" id="admin-catalog"<?= $sourcePlaces ? ' data-source-only="true"' : '' ?>>
+  <?php if ($sourcePlaces): ?><h2>أماكن الخريطة الحالية</h2><p>تشمل الأماكن من الكتالوج المدمج والخريطة الأصلية.</p><?php endif; ?>
+  <div class="catalog-filters">
+    <label>بحث الاسم أو الوصف<input id="catalog-search" type="search" maxlength="190"></label>
+    <label>التصنيف<select id="catalog-category"></select></label>
+    <label>الفرز<select id="catalog-sort"><option value="name">الاسم تصاعديًا</option><option value="reverse">الاسم تنازليًا</option><option value="category">التصنيف</option></select></label>
+    <label>فتح نسخة KML أو JSON محلية<input id="catalog-file" type="file" accept=".kml,.json"></label>
+  </div>
+  <p id="catalog-status" role="status"></p>
+  <p id="catalog-count" aria-live="polite"></p>
+  <div class="catalog-table"><table><thead><tr><th scope="col">المكان</th><th scope="col">التصنيفات</th><th scope="col">النوع</th><th scope="col">الإجراء</th></tr></thead><tbody id="catalog-rows"></tbody></table></div>
+  <nav class="admin-tools" aria-label="صفحات الأماكن"><button type="button" id="catalog-prev">السابق</button><button type="button" id="catalog-next">التالي</button></nav>
+</section>
+<?php endif; ?>
+<?php if ($view === 'catalog'): ?>
+<section class="admin-card" id="catalog-editor" hidden>
+  <h2>تعديل بيانات المكان</h2>
+  <form method="post">
+    <input type="hidden" name="csrf" value="<?=e($csrf)?>"><input type="hidden" name="op" value="catalog-edit">
+    <input type="hidden" name="place">
+    <label>اسم المكان<input name="name" maxlength="190" required></label>
+    <label>التصنيفات، كل تصنيف في سطر<textarea name="categories" maxlength="970"></textarea></label>
+    <label>الوصف<textarea name="description" maxlength="2000"></textarea></label>
+    <div id="catalog-coordinates" class="catalog-filters">
+      <label>خط العرض<input name="lat" type="number" min="-90" max="90" step="any"></label>
+      <label>خط الطول<input name="lon" type="number" min="-180" max="180" step="any"></label>
+    </div>
+    <div class="admin-tools"><button type="submit" class="admin-primary">حفظ التعديل</button><a id="catalog-map-link" target="_blank" rel="noopener">فتح المكان في الموقع</a></div>
+  </form>
+</section>
 <?php endif; ?>
 <?php if (in_array($view,['places','add-place'],true)): ?>
 <datalist id="category-options"><?php foreach ($categories as $category): ?><option value="<?=e($category)?>"><?php endforeach; ?></datalist>

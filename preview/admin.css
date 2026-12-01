@@ -71,3 +71,6 @@ details[open] summary { margin-block-end: .65rem; }
 .catalog-filters { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap: .75rem; }
 .catalog-table { overflow-x: auto; margin-block-end: .75rem; }
 select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); padding: .48rem .7rem; border-radius: .45rem; }
+.category-inventory { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap: .55rem; list-style: none; padding: 0; }
+.category-inventory li { display: flex; justify-content: space-between; gap: .55rem; padding: .55rem .7rem; border: 1px solid var(--border); border-radius: .45rem; }
+.category-inventory span { color: var(--muted); white-space: nowrap; }
