@@ -497,3 +497,17 @@ body[data-trip-live] #trip-map-attribution { bottom: env(safe-area-inset-bottom)
 .home-day-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.2rem, 1fr)); gap: .45rem; }
 .home-day-values div { padding: .35rem; background: var(--bg); border-radius: .45rem; text-align: center; }
 .home-day-values dd { margin: 0; font-weight: 700; }
+
+.updates-card {
+  margin-block: .8rem; padding: clamp(.8rem, 2vw, 1.3rem);
+  background: var(--panel); border: 1px solid var(--line); border-radius: .85rem;
+}
+.updates-card h2 { margin: 0; }
+.updates-card time { color: var(--muted); }
+.updates-card details { margin-block: .45rem; }
+.updates-card summary { cursor: pointer; }
+.updates-places {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .45rem .85rem; padding-inline-start: 1.15rem;
+}
+.updates-places a { overflow-wrap: anywhere; }

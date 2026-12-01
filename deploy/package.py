@@ -8,8 +8,8 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = (
-    'index.html', 'trip.html', 'tourism.html', 'site.css', 'site.js',
-    'data.js', 'atlas.js', 'city-data.js', 'trip.js', 'home-day.js',
+    'index.html', 'trip.html', 'tourism.html', 'updates.html', 'site.css', 'site.js',
+    'data.js', 'atlas.js', 'city-data.js', 'natural-places.js', 'trip.js', 'home-day.js',
     'install.js', 'app-icon-192.png', 'app-icon-512.png', 'manifest.webmanifest',
     'robots.txt', 'sitemap.xml', 'weather-alerts.php',
 )

@@ -15,6 +15,11 @@ const cityCategories = {
   parks: 'الحدائق', landmarks: 'المعالم', lodging: 'السكن', health: 'الصحة',
   shopping: 'التسوق', restaurants: 'المطاعم', cafes: 'المقاهي'
 };
+const naturalCategoryLabels = {
+  valleys: 'الشعبان والأودية', mountains: 'الجبال والقمم', faydat: 'فياض · تصنيف مبدئي',
+  hills: 'التلال والمرتفعات', dunes: 'النفود والكثبان', springs: 'العيون والينابيع',
+  natural: 'معالم طبيعية أخرى'
+};
 const mapCategories = {
   parks: /^(?:ال)?(?:حديقه|حديقة|حدائق|منتزه|منتزة|منتزهات|متنزه|متنزهات)$/u,
   landmarks: /^(?:ال)?(?:معالم|معلم|اثار|قلعه|قلعة|قصر|متحف|متاحف)$/u,
@@ -210,6 +215,7 @@ function similarWord(a, b) {
 function matchesMapCategory(place, key) {
   if (!key) return true;
   if (key === 'trails') return place.type === 'LineString';
+  if (place.categories.includes(naturalCategoryLabels[key])) return true;
   if (Object.hasOwn(cityCategories, key)) {
     return place.categories.includes(cityCategories[key]) ||
       (place.type === 'Point' && (key === 'parks' || key === 'landmarks') &&
@@ -377,6 +383,19 @@ function addCityPlaces(base) {
     combined.push(place);
     matches.push(place);
     byName.set(key, matches);
+  }
+  const existingNames = new Set(combined.map(place => mapWords(place.name).join(' ').replace(/ة/gu, 'ه')));
+  if (typeof hailNaturalPlaces !== 'undefined') {
+    for (const [category, name, lon, lat, source] of hailNaturalPlaces) {
+      const key = mapWords(name).join(' ').replace(/ة/gu, 'ه');
+      if (existingNames.has(key)) continue;
+      existingNames.add(key);
+      const attribution = source === 'OSM' ? 'OpenStreetMap' : 'GeoNames';
+      combined.push({
+        name, type: 'Point', coordinates: [[lon, lat]], categories: [naturalCategoryLabels[category]],
+        description: 'المصدر: ' + attribution + (category === 'faydat' ? ' · تصنيف مبدئي بحسب الاسم.' : '')
+      });
+    }
   }
   return combined;
 }
