@@ -213,6 +213,17 @@ function matchesMapCategory(place, key) {
   return place.mapWords.some(word => mapCategories[key].test(word));
 }
 
+function updateGoogleSearch() {
+  const link = $('map-google-search');
+  const query = $('map-search').value.trim() ||
+    document.querySelector('[data-map-category][aria-pressed="true"]:not([data-map-category=""])')?.textContent.trim();
+  link.hidden = !query;
+  if (!query) { link.removeAttribute('href'); return; }
+  const {latitude, longitude, zoom} = atlasMap.getView();
+  link.href = `https://www.google.com/maps/search/${encodeURIComponent(query)}/@${latitude.toFixed(5)},${longitude.toFixed(5)},${zoom}z`;
+}
+$('map-google-search').addEventListener('click', updateGoogleSearch);
+
 function renderMapSearch() {
   const query = mapWords($('map-search').value);
   const category = Object.keys(mapCategories).find(key => mapCategories[key].test(query[0] || ''));
@@ -231,6 +242,7 @@ function renderMapSearch() {
     rows.push(place);
   }
   atlasMap.setResults(rows, priority, Boolean(query.length || mapCategory));
+  updateGoogleSearch();
   const notice = $('atlas-data-status');
   notice.replaceChildren();
   if (!places.length) {
@@ -726,6 +738,7 @@ for (const chip of document.querySelectorAll('[data-map-category]')) {
     atlasMap.clearSelection();
     renderMapSearch();
     if (Object.hasOwn(cityCategories, key)) atlasMap.frameResults();
+    updateGoogleSearch();
   });
 }
 for (const service of document.querySelectorAll('[data-map-service]')) {

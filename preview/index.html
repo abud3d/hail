@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, follow">
 <title>معاينة دليل حائل</title>
-<link rel="stylesheet" href="./site.css?v=map-side-controls">
+<link rel="stylesheet" href="./site.css?v=imagery-search">
 <script defer src="./data.js"></script>
-<script defer src="./atlas.js?v=map-side-controls"></script>
+<script defer src="./atlas.js?v=imagery-search"></script>
 <script defer src="./city-data.js?v=hail-city"></script>
-<script defer src="./site.js?v=map-side-controls"></script>
+<script defer src="./site.js?v=imagery-search"></script>
 </head>
 <body>
 <header><div class="wrap top"><a class="brand" href="#home">دليل حائل</a><nav class="desktop-nav" aria-label="الأقسام"><a href="#atlas">الخريطة</a><a href="#listing">الأماكن</a><a href="#trails">المسارات</a></nav><button id="theme" type="button">تبديل المظهر</button></div></header>
@@ -31,7 +31,7 @@
     <canvas id="atlas-points" tabindex="0" aria-label="خريطة حائل. استخدم مفاتيح الاتجاه للتحريك والجمع والطرح للتكبير."></canvas>
     </div>
     <div class="atlas-controls">
-      <label class="map-layer"><span class="sr-only">طبقة الخريطة</span><select id="map-layer"><option value="auto">تلقائي</option><option value="satellite">قمر صناعي</option><option value="terrain">تضاريس</option></select></label>
+      <label class="map-layer"><span class="sr-only">طبقة الخريطة</span><select id="map-layer"><option value="auto">تلقائي</option><option value="satellite">قمر صناعي · العرض الحالي</option><option value="wayback-recent">قمر صناعي · إصدار ٢٠٢٦</option><option value="wayback-older">قمر صناعي · إصدار ٢٠٢٤</option><option value="terrain">تضاريس</option></select></label>
       <button id="locate-atlas" type="button" aria-label="تحديد موقعي" title="تحديد موقعي"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg></button>
       <button id="map-navigation-north" class="map-nav-tool" type="button" aria-label="التبديل بين الشمال واتجاه المستخدم" title="التبديل بين الشمال واتجاه المستخدم" aria-pressed="false"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path class="compass-needle" d="m14.8 8.8-2 6.1-3.6.3 2-6.1 3.6-.3Z"/></svg></button>
       <button id="map-navigation-center" class="map-nav-tool" type="button" aria-label="إعادة التوسيط على موقعي" title="إعادة التوسيط على موقعي"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg></button>
@@ -103,6 +103,7 @@
           <p id="atlas-count" class="muted" aria-live="polite"></p>
           <ul id="atlas-places"></ul>
           <button id="atlas-more" type="button" hidden>عرض المزيد</button>
+          <a id="map-google-search" target="_blank" rel="noopener noreferrer" hidden>المزيد من قوقل</a>
         </div>
       </div>
     </section>

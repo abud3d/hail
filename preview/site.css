@@ -395,3 +395,7 @@ button .ui-icon:not(:only-child) { margin-inline-end: .35rem; }
 .map-more-grid .ui-icon { color: var(--link); inline-size: 1.35rem; block-size: 1.35rem; }
 .map-about { margin-block-start: 1.5rem; border-block-start: 1px solid var(--line); padding-block: .9rem 0; }
 .map-about p { margin-block: .25rem 0; }
+
+#map-google-search {
+  display: block; width: fit-content; margin-block: .6rem .2rem; padding: .28rem .5rem;
+}

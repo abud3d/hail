@@ -21,6 +21,11 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   const compass = element('map-navigation-north');
   const credit = element('atlas-credit');
   let layer = terrainLayer ? 'terrain' : 'auto';
+  // Esri Wayback release IDs, not local capture dates.
+  const wayback = {
+    'wayback-recent': ['3692', '83b1b21c156f4c62a6dc0d90b088879c'],
+    'wayback-older': ['16453', '356472a9dc3942a28c6c0ad2294d0751']
+  };
   let viewportOnly = false, searching = false, priority = new Map();
   const format = new Intl.NumberFormat('ar-SA', {maximumFractionDigits: 1});
   const listPage = 30;
@@ -82,9 +87,12 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
         terrain: ['© OpenTopoMap · OpenStreetMap · SRTM', 'https://opentopomap.org/about'],
         satellite: ['© Esri, Maxar, Earthstar Geographics, GIS User Community', 'https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9']
       };
-      [credit.textContent, credit.href] = credits[source];
+      const imagery = wayback[source];
+      [credit.textContent, credit.href] = imagery
+        ? [credits.satellite[0] + ' · Wayback', 'https://www.arcgis.com/home/item.html?id=' + imagery[1]]
+        : credits[source];
       const dataCredit = element('city-map-credit');
-      if (dataCredit) dataCredit.hidden = source !== 'satellite';
+      if (dataCredit) dataCredit.hidden = source !== 'satellite' && !imagery;
     }
     const c = Math.abs(Math.cos(rotation)), s = Math.abs(Math.sin(rotation));
     const padX = Math.max(0, (width * c + height * s - width) / 2);
@@ -100,9 +108,15 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
           image = new Image(size,size);
           image.alt = '';
           const column = (x % count + count) % count;
-          const url = source === 'satellite'
-            ? `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${zoom}/${y}/${column}`
-            : `https://tile.${source === 'terrain' ? 'opentopomap' : 'openstreetmap'}.org/${zoom}/${column}/${y}.png`;
+          const archive = wayback[source];
+          let url;
+          if (archive) {
+            url = `https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/${archive[0]}/${zoom}/${y}/${column}`;
+          } else if (source === 'satellite') {
+            url = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${zoom}/${y}/${column}`;
+          } else {
+            url = `https://tile.${source === 'terrain' ? 'opentopomap' : 'openstreetmap'}.org/${zoom}/${column}/${y}.png`;
+          }
           image.src = url;
           if (terrainLayer) image.addEventListener('error', () => {
             if (image.isConnected) element('tile-error').hidden = false;
@@ -891,6 +905,11 @@ function createAtlas({prefix = '', terrainLayer = false, isSaved, toggleSaved, n
   new ResizeObserver(() => draw()).observe(view);
   return {
     focusPlace,
+    getView() {
+      const longitude = center[0] * 360 - 180;
+      const latitude = Math.atan(Math.sinh(Math.PI * (1 - 2 * center[1]))) * 180 / Math.PI;
+      return {latitude, longitude, zoom};
+    },
     frameResults() {
       if (results.length) fit();
     },
