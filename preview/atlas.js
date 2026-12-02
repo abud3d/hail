@@ -907,6 +907,13 @@ function createAtlas({prefix = '', terrainLayer = false, initialCenter = [41.69,
   new ResizeObserver(() => draw()).observe(view);
   return {
     focusPlace,
+    formatDistance,
+    nearestPlaces(place, candidates, limit) {
+      const [longitude,latitude] = place.coordinates[0];
+      return candidates.filter(candidate=>candidate.id !== place.id && candidate.type === 'Point')
+        .map(candidate=>({place:candidate,meters:metersTo(candidate,{longitude,latitude})}))
+        .sort((a,b)=>a.meters-b.meters).slice(0,limit);
+    },
     getView() {
       const longitude = center[0] * 360 - 180;
       const latitude = Math.atan(Math.sinh(Math.PI * (1 - 2 * center[1]))) * 180 / Math.PI;

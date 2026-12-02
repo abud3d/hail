@@ -56,6 +56,52 @@ function writeLocalList(key, values) {
   catch { return false; }
 }
 
+const searchHistoryKey = 'hail-search-history';
+let recentSearches = readLocalList(searchHistoryKey)
+  .filter(value=>typeof value === 'string' && value.trim()).slice(0,8);
+
+function renderSearchHistory() {
+  for (const panel of document.querySelectorAll('[data-search-history]')) {
+    panel.hidden = !recentSearches.length;
+    if (panel.hidden) panel.open = false;
+    const home = panel.closest('.home-search');
+    panel.querySelector('ul').replaceChildren(...recentSearches.map(value=>{
+      const row = document.createElement('li');
+      row.append(button(value,()=>{
+        panel.open = false;
+        if (home) {
+          $('home-search').value = value;
+          home.requestSubmit();
+        } else {
+          $('map-search').value = value;
+          rememberSearch(value);
+          applyMapSearch();
+        }
+      }));
+      return row;
+    }));
+  }
+}
+
+function rememberSearch(value) {
+  const text = value.trim().slice(0,190);
+  if (!text || recentSearches[0] === text) return;
+  const key = HailData.normalize(text);
+  recentSearches = [text,...recentSearches.filter(term=>HailData.normalize(term) !== key)].slice(0,8);
+  writeLocalList(searchHistoryKey,recentSearches);
+  renderSearchHistory();
+}
+
+for (const clear of document.querySelectorAll('[data-clear-history]')) {
+  clear.addEventListener('click',()=>{
+    recentSearches = [];
+    writeLocalList(searchHistoryKey,recentSearches);
+    renderSearchHistory();
+  });
+}
+document.querySelector('.home-search').addEventListener('submit',()=>rememberSearch($('home-search').value));
+renderSearchHistory();
+
 const contributionContactKey = 'hail-contribution-contact';
 const contactFields = ['displayName','email'];
 let savedContact = readLocalList(contributionContactKey);
@@ -534,6 +580,19 @@ function renderDetails(place, focus) {
   $('detail-coordinates').textContent = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
   $('external-map').href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${lat},${lon}`);
   if (focus) $('detail-name').focus({preventScroll: true});
+  const nearby = atlasMap.nearestPlaces(place,places,5);
+  $('detail-nearby').hidden = !nearby.length;
+  $('detail-nearby-more').hidden = nearby.length < 5;
+  $('detail-nearby-list').replaceChildren(...nearby.slice(0,4).map(item=>{
+    const row = document.createElement('li');
+    const link = document.createElement('a');
+    const distance = document.createElement('small');
+    link.href = '#place/' + item.place.id;
+    link.textContent = item.place.name;
+    distance.textContent = atlasMap.formatDistance(item.meters);
+    row.append(link,distance);
+    return row;
+  }));
   renderReviews($('detail-reviews'), place, true);
   setDetailView(true);
 }
@@ -667,6 +726,12 @@ for (const id of ['search', 'category', 'type', 'sort']) {
 $('prev').addEventListener('click', () => { page--; render(); $('listing').scrollIntoView(); });
 $('next').addEventListener('click', () => { page++; render(); $('listing').scrollIntoView(); });
 $('focus-map').addEventListener('click', () => focusPlace(selected));
+$('detail-nearby-more').addEventListener('click',()=>{
+  if (!selected) return;
+  if ($('map-viewport').getAttribute('aria-pressed') === 'true') $('map-viewport').click();
+  focusPlace(selected);
+  setMapSheet(true);
+});
 $('show-terrain').addEventListener('click', () => setDetailView(true));
 $('show-map').addEventListener('click', () => setDetailView(false));
 $('theme').addEventListener('click', () => {
@@ -731,7 +796,16 @@ function applyMapSearch() {
 
 $('map-search').addEventListener('input', applyMapSearch);
 $('map-search').addEventListener('change', () => {
-  if ($('map-search').value.trim()) HailCommunity.metric('search');
+  const value = $('map-search').value;
+  rememberSearch(value);
+  if (value.trim()) HailCommunity.metric('search');
+});
+$('map-search').addEventListener('keydown', event=>{
+  if (event.key === 'Enter' && !event.isComposing) {
+    event.preventDefault();
+    rememberSearch(event.currentTarget.value);
+    document.querySelector('.map-search-history').open = false;
+  }
 });
 $('map-search-clear').addEventListener('click', () => {
   const search = $('map-search');

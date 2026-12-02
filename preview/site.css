@@ -541,3 +541,30 @@ body[data-trip-live] #trip-map-attribution { bottom: env(safe-area-inset-bottom)
 .map-region select { padding: .22rem .45rem; font-size: .82rem; max-inline-size: 8rem; }
 #atlas-region-status { clear: both; margin: 0; }
 #atlas-region-status:not(:empty) { width: fit-content; background: var(--panel); padding: .2rem .45rem; border-radius: .4rem; }
+
+.app-update-notice {
+  position: fixed; z-index: 8; inset-inline-end: .75rem;
+  inset-block-end: calc(5rem + env(safe-area-inset-bottom));
+  max-inline-size: calc(100vw - 1.5rem); padding: .7rem .85rem;
+  background: var(--panel); color: var(--text); border: 1px solid var(--line);
+  border-radius: .65rem; box-shadow: 0 .2rem .9rem #142a2640;
+}
+.app-update-notice .tools { margin-block-start: .35rem; }
+.search-history { font-size: .9rem; }
+.search-history summary { cursor: pointer; }
+.search-history-panel { padding: .45rem; }
+.search-history-panel ul { display: flex; flex-wrap: wrap; gap: .35rem; list-style: none; padding: 0; margin: 0 0 .45rem; }
+.search-history-panel button { overflow-wrap: anywhere; text-align: start; max-inline-size: 100%; }
+.map-search-history {
+  pointer-events: auto; position: absolute; z-index: 4; inset-block-start: 100%; inset-inline-start: 0;
+  background: var(--panel); border: 1px solid var(--line); border-radius: .55rem;
+  padding: .2rem .4rem; max-inline-size: min(24rem,86vw);
+}
+.map-search-history .search-history-panel { max-block-size: 36dvh; overflow: auto; }
+.detail-nearby { margin-block: 1rem; }
+.detail-nearby ul {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr));
+  gap: .45rem; list-style: none; padding: 0;
+}
+.detail-nearby li { display: grid; gap: .2rem; padding: .55rem; border: 1px solid var(--line); border-radius: .5rem; }
+.detail-nearby small { color: var(--muted); }

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-app-version="0.3.14">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -27,15 +27,16 @@
   "description": "دليل سياحي بخريطة تفاعلية، يبدأ بمعالم حائل وشعبانها وفياضها وعيونها وجبالها ونفودها ومساراتها."
 }
 </script>
-<link rel="stylesheet" href="./site.css?v=0.3.13">
+<link rel="stylesheet" href="./site.css?v=0.3.14">
 <script defer src="./data.js"></script>
-<script defer src="./atlas.js?v=0.3.13"></script>
+<script defer src="./atlas.js?v=0.3.14"></script>
 <script defer src="./city-data.js?v=0.3.4"></script>
-<script defer src="./natural-places.js?v=0.3.13"></script>
-<script defer src="./community-client.js?v=0.3.13"></script>
-<script defer src="./catalog-data.js?v=0.3.13"></script>
-<script defer src="./regions.js?v=0.3.13"></script>
-<script defer src="./site.js?v=0.3.13"></script>
+<script defer src="./natural-places.js?v=0.3.14"></script>
+<script defer src="./community-client.js?v=0.3.14"></script>
+<script defer src="./catalog-data.js?v=0.3.14"></script>
+<script defer src="./regions.js?v=0.3.14"></script>
+<script defer src="./app-update.js?v=0.3.14"></script>
+<script defer src="./site.js?v=0.3.14"></script>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./app-icon-192.png">
 <meta name="theme-color" content="#124c45">
@@ -43,6 +44,10 @@
 <script defer src="./home-day.js?v=0.3.4"></script>
 </head>
 <body>
+<aside class="app-update-notice" id="app-update-notice" hidden aria-label="تحديث التطبيق">
+  <strong role="status"></strong>
+  <div class="tools"><button type="button" id="app-update-apply">تحديث الآن</button><button type="button" id="app-update-dismiss">لاحقًا</button></div>
+</aside>
 <header><div class="wrap top"><a class="brand" data-site-content="header" href="#home">دليل السياحة والكشتات</a><nav class="desktop-nav" aria-label="الأقسام"><a href="#atlas">الخريطة</a><a href="#listing">الأماكن</a><a href="#trails">المسارات</a></nav><button id="theme" type="button">تبديل المظهر</button></div></header>
 <main class="wrap">
 <section id="home" aria-labelledby="home-title">
@@ -66,6 +71,12 @@
         <input type="hidden" name="view" value="atlas">
         <button type="submit">بحث</button>
       </div>
+<details class="search-history" data-search-history hidden>
+  <summary>آخر عمليات البحث</summary>
+  <div class="search-history-panel">
+    <ul></ul><button type="button" data-clear-history>مسح السجل</button>
+  </div>
+</details>
     </form>
   </div>
   <section class="home-day" aria-labelledby="home-day-title">
@@ -183,6 +194,12 @@
         <button type="button" data-map-category="natural" aria-pressed="false">معالم طبيعية أخرى</button>
         <button type="button" data-map-category="trails" aria-pressed="false">مسارات</button>
       </div>
+<details class="search-history map-search-history" data-search-history hidden>
+  <summary>آخر عمليات البحث</summary>
+  <div class="search-history-panel">
+    <ul></ul><button type="button" data-clear-history>مسح السجل</button>
+  </div>
+</details>
     </div>
     <section class="atlas-list" aria-labelledby="atlas-list-title">
       <div id="map-sheet-grip" class="map-sheet-grip" aria-hidden="true"></div>
@@ -297,7 +314,7 @@
     <button type="button" data-map-tab="contribute"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14v11H9l-4 4Z"/><path d="M9 9h6m-6 3h4"/></svg>المساهمات</button>
     <button type="button" data-map-tab="more"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h1m6 0h1m6 0h1"/></svg>المزيد</button>
   </nav>
-  <footer class="map-footer"><span><bdi data-site-content="footer">© 2026 Talal Aalali</bdi></span><span>الإصدار <bdi>v0.3.13</bdi></span></footer>
+  <footer class="map-footer"><span><bdi data-site-content="footer">© 2026 Talal Aalali</bdi></span><span>الإصدار <bdi>v0.3.14</bdi></span></footer>
 </section>
 <section id="catalog" aria-labelledby="listing" hidden>
   <div class="section-head"><h2 id="listing">المواقع والمسارات</h2>
@@ -351,6 +368,11 @@
       <p id="detail-coordinates" dir="ltr"></p>
       <div class="tools"><button id="focus-map" type="button">أظهر على الخريطة</button><a id="external-map" rel="noopener noreferrer" target="_blank">افتح في قوقل ماب</a></div>
     </div>
+    <section id="detail-nearby" class="detail-nearby" aria-labelledby="detail-nearby-title" hidden>
+      <h2 id="detail-nearby-title">الأماكن القريبة</h2>
+      <ul id="detail-nearby-list"></ul>
+      <button id="detail-nearby-more" type="button" hidden>المزيد من الأماكن القريبة</button>
+    </section>
     <div id="detail-reviews"></div>
   </article>
 </section>
@@ -361,7 +383,7 @@
   <a href="#listing"><span aria-hidden="true">▤</span>الأماكن</a>
   <a href="#trails"><span aria-hidden="true">⌁</span>المسارات</a>
 </nav>
-<footer class="wrap site-footer"><span><bdi data-site-content="footer">© 2026 Talal Aalali</bdi></span><span>الإصدار <bdi>v0.3.13</bdi></span></footer>
+<footer class="wrap site-footer"><span><bdi data-site-content="footer">© 2026 Talal Aalali</bdi></span><span>الإصدار <bdi>v0.3.14</bdi></span></footer>
 <template id="place-reviews-template">
   <details class="place-reviews">
     <summary>التقييم والتعليقات <span class="review-summary"></span></summary>

@@ -70,11 +70,11 @@ if ($view === 'stats') {
 <html lang="ar" dir="rtl">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title><?=e($title)?> · إدارة دليل السياحة والكشتات</title>
-<link rel="stylesheet" href="./admin.css?v=0.3.13">
+<link rel="stylesheet" href="./admin.css?v=0.3.14">
 <?php if ($showCatalogData): ?>
-<script defer src="./regions.js?v=0.3.13"></script><script defer src="./data.js"></script><script defer src="./city-data.js?v=0.3.13"></script>
-<script defer src="./natural-places.js?v=0.3.13"></script><script defer src="./catalog-data.js?v=0.3.13"></script>
-<script defer src="./admin-catalog.js?v=0.3.13"></script>
+<script defer src="./regions.js?v=0.3.14"></script><script defer src="./data.js"></script><script defer src="./city-data.js?v=0.3.14"></script>
+<script defer src="./natural-places.js?v=0.3.14"></script><script defer src="./catalog-data.js?v=0.3.14"></script>
+<script defer src="./admin-catalog.js?v=0.3.14"></script>
 <?php endif; ?></head>
 <body class="admin-page">
 <div class="admin-shell">

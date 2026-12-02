@@ -11,10 +11,10 @@
 يتطلب البناء Python 3.8 أو أحدث. تُحفظ ملفات الأرشيف بصلاحية `644`.
 
 ```sh
-git clone --branch v0.3.13 https://github.com/abud3d/hail.git
+git clone --branch v0.3.14 https://github.com/abud3d/hail.git
 cd hail
-python3 deploy/package.py install tourism-guide-v0.3.13-install.zip
-python3 deploy/package.py update tourism-guide-v0.3.13-update.zip
+python3 deploy/package.py install tourism-guide-v0.3.14-install.zip
+python3 deploy/package.py update tourism-guide-v0.3.14-update.zip
 ```
 
 ## تثبيت جديد على Apache
@@ -36,3 +36,7 @@ python3 deploy/package.py update tourism-guide-v0.3.13-update.zip
 ## اختيار المنطقة
 
 تبدأ الخريطة بحائل. اختَر منطقة من الرئيسية أو الخريطة لتُحمّل من المصدر عند الطلب. روابط المصدر من [Desert Maps](https://sites.google.com/view/desertmaps/home)، وملفات KML تبقى لدى المصدر. تشمل حائل بيانات المدينة ودفعة المعالم الطبيعية المدمجة. تُنسب المقترحات الجديدة إلى المنطقة المختارة، وتبقى المقترحات السابقة في حائل. يمكن للوحة الإدارة استعراض كتالوج كل منطقة، واختيار منطقة المكان عند الإضافة أو المراجعة.
+
+## تنبيه التحديث داخل التطبيق
+
+تتحقق الصفحة الرئيسية المثبّتة في المتصفح من `release.json` عند فتحها أو العودة إليها، وتعرض «تحديث الآن» إذا كان الإصدار المنشور أحدث. حدّث رقم الإصدار في `release.json` وفي `data-app-version` عند كل إصدار، وانشر ملف الإصدار بعد ملفات التطبيق إذا كنت ترفع الملفات يدويًا. يلزم فتح أو إعادة تحميل الإصدارات التي سبقت هذه الميزة مرة واحدة للحصول على آلية التحقق.
