@@ -58,22 +58,37 @@ function writeLocalList(key, values) {
 
 const searchHistoryKey = 'hail-search-history';
 let recentSearches = readLocalList(searchHistoryKey)
-  .filter(value=>typeof value === 'string' && value.trim()).slice(0,8);
+  .filter(value=>typeof value === 'string' && value.trim()).slice(0,5);
+
+const mapSearchInput = $('map-search');
+const mapSearchHistory = $('map-search-history');
+const mapSearchBox = mapSearchInput.closest('.map-search');
+
+function hideMapSearchHistory() {
+  mapSearchHistory.hidden = true;
+}
+
+function openMapSearchHistory() {
+  mapSearchHistory.hidden = recentSearches.length === 0;
+}
 
 function renderSearchHistory() {
   for (const panel of document.querySelectorAll('[data-search-history]')) {
-    panel.hidden = !recentSearches.length;
-    if (panel.hidden) panel.open = false;
     const home = panel.closest('.home-search');
+    if (home) {
+      panel.hidden = !recentSearches.length;
+      if (panel.hidden) panel.open = false;
+    } else if (!recentSearches.length) hideMapSearchHistory();
     panel.querySelector('ul').replaceChildren(...recentSearches.map(value=>{
       const row = document.createElement('li');
       row.append(button(value,()=>{
-        panel.open = false;
         if (home) {
+          panel.open = false;
           $('home-search').value = value;
           home.requestSubmit();
         } else {
-          $('map-search').value = value;
+          hideMapSearchHistory();
+          mapSearchInput.value = value;
           rememberSearch(value);
           applyMapSearch();
         }
@@ -87,7 +102,7 @@ function rememberSearch(value) {
   const text = value.trim().slice(0,190);
   if (!text || recentSearches[0] === text) return;
   const key = HailData.normalize(text);
-  recentSearches = [text,...recentSearches.filter(term=>HailData.normalize(term) !== key)].slice(0,8);
+  recentSearches = [text,...recentSearches.filter(term=>HailData.normalize(term) !== key)].slice(0,5);
   writeLocalList(searchHistoryKey,recentSearches);
   renderSearchHistory();
 }
@@ -99,6 +114,23 @@ for (const clear of document.querySelectorAll('[data-clear-history]')) {
     renderSearchHistory();
   });
 }
+mapSearchInput.addEventListener('focus',openMapSearchHistory);
+mapSearchInput.addEventListener('click',openMapSearchHistory);
+mapSearchBox.addEventListener('focusout',event=>{
+  if (!mapSearchBox.contains(event.relatedTarget)) hideMapSearchHistory();
+});
+mapSearchBox.addEventListener('keydown',event=>{
+  if (event.key === 'Escape' && !mapSearchHistory.hidden) {
+    event.preventDefault();
+    mapSearchInput.focus();
+    hideMapSearchHistory();
+  }
+});
+mapSearchBox.querySelector('[data-region-picker]').addEventListener('focus',hideMapSearchHistory);
+mapSearchBox.querySelector('[data-map-region-icon]').addEventListener('pointerdown',hideMapSearchHistory);
+document.addEventListener('pointerdown',event=>{
+  if (!mapSearchBox.contains(event.target)) hideMapSearchHistory();
+});
 document.querySelector('.home-search').addEventListener('submit',()=>rememberSearch($('home-search').value));
 renderSearchHistory();
 
@@ -794,7 +826,10 @@ function applyMapSearch() {
   renderMapSearch();
 }
 
-$('map-search').addEventListener('input', applyMapSearch);
+mapSearchInput.addEventListener('input',()=>{
+  hideMapSearchHistory();
+  applyMapSearch();
+});
 $('map-search').addEventListener('change', () => {
   const value = $('map-search').value;
   rememberSearch(value);
@@ -804,7 +839,7 @@ $('map-search').addEventListener('keydown', event=>{
   if (event.key === 'Enter' && !event.isComposing) {
     event.preventDefault();
     rememberSearch(event.currentTarget.value);
-    document.querySelector('.map-search-history').open = false;
+    hideMapSearchHistory();
   }
 });
 $('map-search-clear').addEventListener('click', () => {

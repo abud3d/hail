@@ -30,6 +30,11 @@ const HailRegions = (() => {
   for (const select of document.querySelectorAll('[data-region-picker]')) {
     select.replaceChildren(...Object.entries(maps).map(([id,[label]])=>new Option(label,id)));
     select.value = key;
+    const pin = select.closest('[data-map-region-icon]');
+    if (pin) {
+      pin.title = 'اختيار المنطقة · ' + name;
+      select.setAttribute('aria-label',pin.title);
+    }
     select.addEventListener('change',()=>{
       const next = new URL(location.href);
       for (const filter of ['map-search','category','place','page','saved','view']) {
