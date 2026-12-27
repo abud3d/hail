@@ -11,10 +11,10 @@
 يتطلب البناء Python 3.8 أو أحدث. تُحفظ ملفات الأرشيف بصلاحية `644`.
 
 ```sh
-git clone --branch v0.3.16 https://github.com/abud3d/hail.git
+git clone --branch v0.3.17 https://github.com/abud3d/hail.git
 cd hail
-python3 deploy/package.py install tourism-guide-v0.3.16-install.zip
-python3 deploy/package.py update tourism-guide-v0.3.16-update.zip
+python3 deploy/package.py install tourism-guide-v0.3.17-install.zip
+python3 deploy/package.py update tourism-guide-v0.3.17-update.zip
 ```
 
 ## تثبيت جديد على Apache
@@ -31,7 +31,7 @@ python3 deploy/package.py update tourism-guide-v0.3.16-update.zip
 2. جرّب التحديث على نسخة اختبار، ثم فك **update** في نفس جذر الموقع مع استبدال الملفات الموجودة في الحزمة. أبقِ ملفات الإعداد وقاعدة البيانات في أماكنها. إذا احتفظ مدير الملفات بصلاحيات قديمة، تحقق أن ملفات الواجهة مثل `index.html` قابلة للقراءة.
 3. عند التراجع، أعد نسخ ملفات الإصدار السابق من النسخة الاحتياطية. احتفظ بقاعدة البيانات الحالية إذا اقتصر الخلل على الواجهة. استعادة لقطة قاعدة البيانات القديمة تستلزم قرارًا مستقلًا لأنها تستبدل البيانات التي كُتبت بعد أخذها.
 
-لاختبار PHP محليًا دون Apache استخدم المسار المعزول في [تشغيل الرحلات الجماعية](group-trips.md). الاستضافة الثابتة تعرض الواجهة، بينما تتطلب الرحلات والتقييمات المشتركة تشغيل PHP.
+تتضمن حزمة التحديث صفحات `/cities/` والصفحات الثابتة للمدن العشر، مع الاحتفاظ بالرئيسية كصفحة حائل. لاختبار PHP محليًا دون Apache استخدم المسار المعزول في [تشغيل الرحلات الجماعية](group-trips.md). الاستضافة الثابتة تعرض الواجهة، بينما تتطلب الرحلات والتقييمات المشتركة تشغيل PHP.
 
 ## اختيار المنطقة
 

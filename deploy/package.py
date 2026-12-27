@@ -13,6 +13,11 @@ PUBLIC = (
     'data.js', 'atlas.js', 'city-data.js', 'natural-places.js', 'regions.js', 'catalog-data.js', 'admin-catalog.js', 'trip.js', 'home-day.js',
     'install.js', 'release.json', 'app-update.js', 'community-client.js', 'app-icon-192.png', 'app-icon-512.png', 'manifest.webmanifest',
     'robots.txt', 'sitemap.xml', 'weather-alerts.php',
+    'cities/index.html',
+    'cities/baqaa/index.html', 'cities/ghazalah/index.html', 'cities/riyadh/index.html',
+    'cities/buraidah/index.html', 'cities/madinah/index.html', 'cities/makkah/index.html',
+    'cities/jeddah/index.html', 'cities/dammam/index.html', 'cities/abha/index.html',
+    'cities/tabuk/index.html',
 )
 
 

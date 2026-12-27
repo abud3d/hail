@@ -16,11 +16,22 @@
     abha:[18.22,42.50], tabuk:[28.38,36.57]
   };
   let dayKey = '', request, prayerTimer, alertsRequested = false;
-
-  try {
-    const saved = localStorage.getItem('tourism-home-city');
-    if (Object.hasOwn(coordinates, saved)) city.value = saved;
-  } catch {}
+  const pageCity = Object.hasOwn(coordinates, document.body.dataset.city) ? document.body.dataset.city : 'hail';
+  const regionKey = document.body.dataset.region || 'hail';
+  const regionLabels = {
+    hail:'حائل', riyadh:'الرياض', qassim:'القصيم', makkah:'مكة المكرمة',
+    northern:'الحدود الشمالية', madinah:'المدينة المنورة', asir:'عسير',
+    bahah:'الباحة', tabuk:'تبوك', jawf:'الجوف', najran:'نجران',
+    eastern:'المنطقة الشرقية', jazan:'جازان'
+  };
+  const regionName = document.body.dataset.ncmRegionName || regionLabels[regionKey] || 'المنطقة المحددة';
+  const cityPaths = {
+    hail:'/', baqaa:'/cities/baqaa/', ghazalah:'/cities/ghazalah/',
+    riyadh:'/cities/riyadh/', buraidah:'/cities/buraidah/', madinah:'/cities/madinah/',
+    makkah:'/cities/makkah/', jeddah:'/cities/jeddah/', dammam:'/cities/dammam/',
+    abha:'/cities/abha/', tabuk:'/cities/tabuk/'
+  };
+  if (city && cityPaths[pageCity]) city.value = pageCity;
 
   function dayOf(date) {
     return new Date(+date + 3 * 3600000).toISOString().slice(0,10);
@@ -69,7 +80,7 @@
       async function showNext() {
         if (signal.aborted) return;
         if (day !== dayOf(new Date())) {
-          if (document.body.dataset.page === 'home') refreshDay();
+          if (['home','city'].includes(document.body.dataset.page)) refreshDay();
           return;
         }
         let next = schedule.find(([, time]) => +time > Date.now());
@@ -140,7 +151,9 @@
     const status = element('home-alert-status');
     const list = element('home-alert-list');
     try {
-      const {alerts} = await json('./weather-alerts.php');
+      const endpoint = new URL('/weather-alerts.php', location.origin);
+      endpoint.searchParams.set('region', regionKey);
+      const {alerts} = await json(endpoint.href);
       const items = alerts.map(alert => {
         if (!/^https:\/\/www\.ncm\.gov\.sa\/ar\/early-warning\/\d+$/.test(alert.url)) throw new Error('Invalid alert URL');
         const item = document.createElement('li');
@@ -152,23 +165,23 @@
       });
       list.replaceChildren(...items);
       list.hidden = !items.length;
-      status.textContent = items.length ? '' : 'لا تظهر تنبيهات لحائل في القائمة الرسمية الحالية.';
+      status.textContent = items.length ? '' : 'لا تظهر تنبيهات لمنطقة ' + regionName + ' في القائمة الرسمية الحالية.';
     } catch {
       status.textContent = 'تعذّر جلب التنبيهات. تحقق من صفحة الإنذار المبكر.';
     }
   }
 
   function refreshDay() {
-    if (document.body.dataset.page !== 'home') return;
+    if (!['home','city'].includes(document.body.dataset.page) || !city) return;
     const date = new Date();
     const day = dayOf(date);
-    const key = day + ':' + city.value;
+    const key = day + ':' + pageCity;
     if (key === dayKey) return;
     dayKey = key;
     request?.abort();
     clearTimeout(prayerTimer);
     request = new AbortController();
-    const [latitude, longitude] = coordinates[city.value];
+    const [latitude, longitude] = coordinates[pageCity];
     element('home-gregorian').dateTime = day;
     element('home-gregorian').textContent = gregorian.format(date);
     element('home-hijri').textContent = hijri.format(date);
@@ -185,8 +198,8 @@
   }
 
   city.addEventListener('change', () => {
-    try { localStorage.setItem('tourism-home-city', city.value); } catch {}
-    refreshDay();
+    const destination = cityPaths[city.value];
+    if (destination) location.assign(destination);
   });
   window.addEventListener('hashchange', refreshDay);
   document.addEventListener('visibilitychange', () => {
