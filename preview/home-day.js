@@ -10,10 +10,36 @@
   const number = new Intl.NumberFormat('ar-SA', {maximumFractionDigits:0});
   const prayers = Object.entries({Fajr:'الفجر', Dhuhr:'الظهر', Asr:'العصر', Maghrib:'المغرب', Isha:'العشاء'});
   const coordinates = {
-    hail:[27.52,41.69], baqaa:[27.91,42.39], ghazalah:[26.81,41.33],
-    riyadh:[24.71,46.67], buraidah:[26.33,43.98], madinah:[24.47,39.61],
-    makkah:[21.42,39.83], jeddah:[21.54,39.17], dammam:[26.42,50.09],
-    abha:[18.22,42.50], tabuk:[28.38,36.57]
+    'hail':[27.52,41.69],
+    'baqaa':[27.91,42.39],
+    'ghazalah':[26.81,41.33],
+    'riyadh':[24.71,46.67],
+    'buraidah':[26.33,43.98],
+    'madinah':[24.47,39.61],
+    'makkah':[21.42,39.83],
+    'jeddah':[21.54,39.17],
+    'dammam':[26.42,50.09],
+    'abha':[18.22,42.5],
+    'tabuk':[28.38,36.57],
+    'jazan':[16.8947,42.558],
+    'sabya':[17.15023,42.6215],
+    'abu-arish':[16.96887,42.83251],
+    'samtah':[16.59601,42.94435],
+    'najran':[17.49326,44.12766],
+    'sharurah':[17.49083,47.11262],
+    'khobar':[26.283,50.2],
+    'dhahran':[26.267,50.15],
+    'jubail':[27.0174,49.62251],
+    'hofuf':[25.36467,49.58764],
+    'hafar-al-batin':[28.43417,45.96361],
+    'sakaka':[29.96974,40.20641],
+    'dumat-al-jandal':[29.81,39.87],
+    'qurayyat':[31.33176,37.34282],
+    'al-bahah':[20.01288,41.46767],
+    'baljurashi':[19.8294,41.62278],
+    'khamis-mushait':[18.3,42.733333],
+    'bisha':[19.98435,42.62088],
+    'muhayil-asir':[18.54639,42.04889]
   };
   let dayKey = '', request, prayerTimer, alertsRequested = false;
   const pageCity = Object.hasOwn(coordinates, document.body.dataset.city) ? document.body.dataset.city : 'hail';
@@ -22,14 +48,40 @@
     hail:'حائل', riyadh:'الرياض', qassim:'القصيم', makkah:'مكة المكرمة',
     northern:'الحدود الشمالية', madinah:'المدينة المنورة', asir:'عسير',
     bahah:'الباحة', tabuk:'تبوك', jawf:'الجوف', najran:'نجران',
-    eastern:'المنطقة الشرقية', jazan:'جازان'
+    eastern:'الشرقية', jazan:'جازان'
   };
   const regionName = document.body.dataset.ncmRegionName || regionLabels[regionKey] || 'المنطقة المحددة';
   const cityPaths = {
-    hail:'/', baqaa:'/cities/baqaa/', ghazalah:'/cities/ghazalah/',
-    riyadh:'/cities/riyadh/', buraidah:'/cities/buraidah/', madinah:'/cities/madinah/',
-    makkah:'/cities/makkah/', jeddah:'/cities/jeddah/', dammam:'/cities/dammam/',
-    abha:'/cities/abha/', tabuk:'/cities/tabuk/'
+    'hail':'/',
+    'baqaa':'/cities/baqaa/',
+    'ghazalah':'/cities/ghazalah/',
+    'riyadh':'/cities/riyadh/',
+    'buraidah':'/cities/buraidah/',
+    'madinah':'/cities/madinah/',
+    'makkah':'/cities/makkah/',
+    'jeddah':'/cities/jeddah/',
+    'dammam':'/cities/dammam/',
+    'abha':'/cities/abha/',
+    'tabuk':'/cities/tabuk/',
+    'jazan':'/cities/jazan/',
+    'sabya':'/cities/sabya/',
+    'abu-arish':'/cities/abu-arish/',
+    'samtah':'/cities/samtah/',
+    'najran':'/cities/najran/',
+    'sharurah':'/cities/sharurah/',
+    'khobar':'/cities/khobar/',
+    'dhahran':'/cities/dhahran/',
+    'jubail':'/cities/jubail/',
+    'hofuf':'/cities/hofuf/',
+    'hafar-al-batin':'/cities/hafar-al-batin/',
+    'sakaka':'/cities/sakaka/',
+    'dumat-al-jandal':'/cities/dumat-al-jandal/',
+    'qurayyat':'/cities/qurayyat/',
+    'al-bahah':'/cities/al-bahah/',
+    'baljurashi':'/cities/baljurashi/',
+    'khamis-mushait':'/cities/khamis-mushait/',
+    'bisha':'/cities/bisha/',
+    'muhayil-asir':'/cities/muhayil-asir/'
   };
   if (city && cityPaths[pageCity]) city.value = pageCity;
 
