@@ -18,7 +18,13 @@
   let dayKey = '', request, prayerTimer, alertsRequested = false;
   const pageCity = Object.hasOwn(coordinates, document.body.dataset.city) ? document.body.dataset.city : 'hail';
   const regionKey = document.body.dataset.region || 'hail';
-  const regionName = document.body.dataset.regionName || 'حائل';
+  const regionLabels = {
+    hail:'حائل', riyadh:'الرياض', qassim:'القصيم', makkah:'مكة المكرمة',
+    northern:'الحدود الشمالية', madinah:'المدينة المنورة', asir:'عسير',
+    bahah:'الباحة', tabuk:'تبوك', jawf:'الجوف', najran:'نجران',
+    eastern:'المنطقة الشرقية', jazan:'جازان'
+  };
+  const regionName = document.body.dataset.ncmRegionName || regionLabels[regionKey] || 'المنطقة المحددة';
   const cityPaths = {
     hail:'/', baqaa:'/cities/baqaa/', ghazalah:'/cities/ghazalah/',
     riyadh:'/cities/riyadh/', buraidah:'/cities/buraidah/', madinah:'/cities/madinah/',
