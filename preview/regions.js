@@ -21,9 +21,35 @@ const HailRegions = (() => {
   const key = Object.hasOwn(maps,requested) ? requested : 'hail';
   const [name,mid,regionPoint] = maps[key];
   const cityCenters = {
-    baqaa:[42.39,27.91], ghazalah:[41.33,26.81], riyadh:[46.67,24.71],
-    buraidah:[43.98,26.33], madinah:[39.61,24.47], makkah:[39.83,21.42],
-    jeddah:[39.17,21.54], dammam:[50.09,26.42], abha:[42.50,18.22], tabuk:[36.57,28.38]
+    'baqaa':[42.39,27.91],
+    'ghazalah':[41.33,26.81],
+    'riyadh':[46.67,24.71],
+    'buraidah':[43.98,26.33],
+    'madinah':[39.61,24.47],
+    'makkah':[39.83,21.42],
+    'jeddah':[39.17,21.54],
+    'dammam':[50.09,26.42],
+    'abha':[42.5,18.22],
+    'tabuk':[36.57,28.38],
+    'jazan':[42.558,16.8947],
+    'sabya':[42.6215,17.15023],
+    'abu-arish':[42.83251,16.96887],
+    'samtah':[42.94435,16.59601],
+    'najran':[44.12766,17.49326],
+    'sharurah':[47.11262,17.49083],
+    'khobar':[50.2,26.283],
+    'dhahran':[50.15,26.267],
+    'jubail':[49.62251,27.0174],
+    'hofuf':[49.58764,25.36467],
+    'hafar-al-batin':[45.96361,28.43417],
+    'sakaka':[40.20641,29.96974],
+    'dumat-al-jandal':[39.87,29.81],
+    'qurayyat':[37.34282,31.33176],
+    'al-bahah':[41.46767,20.01288],
+    'baljurashi':[41.62278,19.8294],
+    'khamis-mushait':[42.733333,18.3],
+    'bisha':[42.62088,19.98435],
+    'muhayil-asir':[42.04889,18.54639]
   };
   const city = params.get('city');
   const point = Object.hasOwn(cityCenters,city) ? cityCenters[city] : regionPoint;
