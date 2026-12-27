@@ -21,25 +21,37 @@
     'dammam':[26.42,50.09],
     'abha':[18.22,42.5],
     'tabuk':[28.38,36.57],
-    'jazan':[16.8947,42.558],
-    'sabya':[17.15023,42.6215],
+    'jazan':[16.88917,42.56111],
+    'sabya':[17.1495,42.62537],
     'abu-arish':[16.96887,42.83251],
     'samtah':[16.59601,42.94435],
     'najran':[17.49326,44.12766],
     'sharurah':[17.49083,47.11262],
     'khobar':[26.283,50.2],
-    'dhahran':[26.267,50.15],
+    'dhahran':[26.28864,50.11396],
     'jubail':[27.0174,49.62251],
     'hofuf':[25.36467,49.58764],
-    'hafar-al-batin':[28.43417,45.96361],
+    'hafar-al-batin':[28.43609,45.966578],
     'sakaka':[29.96974,40.20641],
-    'dumat-al-jandal':[29.81,39.87],
+    'dumat-al-jandal':[29.80592,39.86673],
     'qurayyat':[31.33176,37.34282],
     'al-bahah':[20.01288,41.46767],
-    'baljurashi':[19.8294,41.62278],
-    'khamis-mushait':[18.3,42.733333],
-    'bisha':[19.98435,42.62088],
-    'muhayil-asir':[18.54639,42.04889]
+    'baljurashi':[19.8594,41.5572],
+    'khamis-mushait':[18.310606,42.721975],
+    'bisha':[20,42.6],
+    'muhayil-asir':[18.54639,42.04889],
+    'qatif':[26.564551,50.004439],
+    'ras-tanura':[26.70639,50.05278],
+    'khafji':[28.42111,48.49556],
+    'abqaiq':[25.93402,49.6688],
+    'farasan':[16.70583,41.98333],
+    'hubuna':[17.85185,44.02316],
+    'al-aqiq':[20.28364,41.65601],
+    'al-mandaq':[20.1833,41.2333],
+    'rijal-almaa':[18.2125,42.27361],
+    'sarat-abidah':[18.0874,43.13264],
+    'tanomah':[18.95353,42.17026],
+    'al-namas':[19.14547,42.12009]
   };
   let dayKey = '', request, prayerTimer, alertsRequested = false;
   const pageCity = Object.hasOwn(coordinates, document.body.dataset.city) ? document.body.dataset.city : 'hail';
@@ -81,9 +93,27 @@
     'baljurashi':'/cities/baljurashi/',
     'khamis-mushait':'/cities/khamis-mushait/',
     'bisha':'/cities/bisha/',
-    'muhayil-asir':'/cities/muhayil-asir/'
+    'muhayil-asir':'/cities/muhayil-asir/',
+    'qatif':'/cities/qatif/',
+    'ras-tanura':'/cities/ras-tanura/',
+    'khafji':'/cities/khafji/',
+    'abqaiq':'/cities/abqaiq/',
+    'farasan':'/cities/farasan/',
+    'hubuna':'/cities/hubuna/',
+    'al-aqiq':'/cities/al-aqiq/',
+    'al-mandaq':'/cities/al-mandaq/',
+    'rijal-almaa':'/cities/rijal-almaa/',
+    'sarat-abidah':'/cities/sarat-abidah/',
+    'tanomah':'/cities/tanomah/',
+    'al-namas':'/cities/al-namas/'
   };
-  if (city && cityPaths[pageCity]) city.value = pageCity;
+  if (city) {
+    const existing = new Set([...city.options].map(option => option.value));
+    for (const [value, label] of Object.entries({"hail":"حائل","baqaa":"بقعاء","ghazalah":"الغزالة","riyadh":"الرياض","buraidah":"بريدة","madinah":"المدينة المنورة","makkah":"مكة المكرمة","jeddah":"جدة","dammam":"الدمام","abha":"أبها","tabuk":"تبوك","jazan":"جازان","sabya":"صبيا","abu-arish":"أبو عريش","samtah":"صامطة","najran":"نجران","sharurah":"شرورة","khobar":"الخبر","dhahran":"الظهران","jubail":"الجبيل","hofuf":"الهفوف","hafar-al-batin":"حفر الباطن","sakaka":"سكاكا","dumat-al-jandal":"دومة الجندل","qurayyat":"القريات","al-bahah":"الباحة","baljurashi":"بلجرشي","khamis-mushait":"خميس مشيط","bisha":"بيشة","muhayil-asir":"محايل عسير","qatif":"القطيف","ras-tanura":"رأس تنورة","khafji":"الخفجي","abqaiq":"بقيق","farasan":"فرسان","hubuna":"حبونا","al-aqiq":"العقيق","al-mandaq":"المندق","rijal-almaa":"رجال ألمع","sarat-abidah":"سراة عبيدة","tanomah":"تنومة","al-namas":"النماص"})) {
+      if (!existing.has(value)) city.add(new Option(label, value));
+    }
+    if (cityPaths[pageCity]) city.value = pageCity;
+  }
 
   function dayOf(date) {
     return new Date(+date + 3 * 3600000).toISOString().slice(0,10);
