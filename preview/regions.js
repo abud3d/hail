@@ -16,9 +16,17 @@ const HailRegions = (() => {
     eastern:['الشرقية','1SPQZ7GkcngMUjwMhYqrw-ANgddZrY7y6',[50.10,26.42]],
     jazan:['جازان','12vYaqBx9aijU5r-cIR7NUwNv-xAHafaw',[42.55,16.89]]
   };
-  const requested = new URLSearchParams(location.search).get('region');
+  const params = new URLSearchParams(location.search);
+  const requested = params.get('region');
   const key = Object.hasOwn(maps,requested) ? requested : 'hail';
-  const [name,mid,point] = maps[key];
+  const [name,mid,regionPoint] = maps[key];
+  const cityCenters = {
+    baqaa:[42.39,27.91], ghazalah:[41.33,26.81], riyadh:[46.67,24.71],
+    buraidah:[43.98,26.33], madinah:[39.61,24.47], makkah:[39.83,21.42],
+    jeddah:[39.17,21.54], dammam:[50.09,26.42], abha:[42.50,18.22], tabuk:[36.57,28.38]
+  };
+  const city = params.get('city');
+  const point = Object.hasOwn(cityCenters,city) ? cityCenters[city] : regionPoint;
   const source = 'https://www.google.com/maps/d/kml?' + new URLSearchParams({mid,forcekml:'1'});
 
   function scoped(address) {
@@ -37,7 +45,7 @@ const HailRegions = (() => {
     }
     select.addEventListener('change',()=>{
       const next = new URL(location.href);
-      for (const filter of ['map-search','category','place','page','saved','view']) {
+      for (const filter of ['map-search','category','place','page','saved','view','city']) {
         if (filter !== 'view' || next.searchParams.get('action') !== 'admin') next.searchParams.delete(filter);
       }
       if (select.value === 'hail') next.searchParams.delete('region');
