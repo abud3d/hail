@@ -82,7 +82,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 try {
     $context = stream_context_create(['http' => [
-        'timeout' => 5, 'follow_location' => 0, 'user_agent' => 'TourismGuide/0.3.17',
+        'timeout' => 5, 'follow_location' => 0, 'user_agent' => 'TourismGuide/0.3.18',
     ]]);
     $html = @file_get_contents(NCM_ALERTS_URL, false, $context, 0, 2_000_000);
     if ($html === false) {
