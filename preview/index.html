@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-app-version="0.3.15">
+<html lang="ar" dir="rtl" data-app-version="0.3.16">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -9,6 +9,7 @@
 <meta name="author" content="Talal Aalali">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://map.aalali.com/">
+<link rel="sitemap" type="application/xml" href="/sitemap.xml">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ar_SA">
 <meta property="og:site_name" content="دليل السياحة والكشتات">
@@ -27,16 +28,16 @@
   "description": "دليل سياحي بخريطة تفاعلية، يبدأ بمعالم حائل وشعبانها وفياضها وعيونها وجبالها ونفودها ومساراتها."
 }
 </script>
-<link rel="stylesheet" href="./site.css?v=0.3.15">
+<link rel="stylesheet" href="./site.css?v=0.3.16">
 <script defer src="./data.js"></script>
-<script defer src="./atlas.js?v=0.3.15"></script>
+<script defer src="./atlas.js?v=0.3.16"></script>
 <script defer src="./city-data.js?v=0.3.4"></script>
-<script defer src="./natural-places.js?v=0.3.15"></script>
-<script defer src="./community-client.js?v=0.3.15"></script>
-<script defer src="./catalog-data.js?v=0.3.15"></script>
-<script defer src="./regions.js?v=0.3.15"></script>
-<script defer src="./app-update.js?v=0.3.15"></script>
-<script defer src="./site.js?v=0.3.15"></script>
+<script defer src="./natural-places.js?v=0.3.16"></script>
+<script defer src="./community-client.js?v=0.3.16"></script>
+<script defer src="./catalog-data.js?v=0.3.16"></script>
+<script defer src="./regions.js?v=0.3.16"></script>
+<script defer src="./app-update.js?v=0.3.16"></script>
+<script defer src="./site.js?v=0.3.16"></script>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./app-icon-192.png">
 <meta name="theme-color" content="#124c45">
@@ -280,7 +281,7 @@
     <div class="map-links map-more-grid">
       <a href="#home"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-7 9 7v9H3Z"/><path d="M10 20v-6h4v6"/></svg>الرئيسية</a>
       <a href="./updates.html"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8m-8 4h8m-8 4h5"/></svg>الجديد</a>
-      <a href="#listing"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5h14M6 12h14M6 19h14M3 5h.01M3 12h.01M3 19h.01"/></svg>الأماكن وأدوات البيانات</a>
+      <a href="#listing"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5h14M6 12h14M6 19h14M3 5h.01M3 12h.01M3 19h.01"/></svg>الأماكن</a>
       <a href="#trails"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 18 5-7 4 3 6-8"/><circle cx="19" cy="5" r="2"/></svg>المسارات</a>
       <a href="./tourism.html"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v15m0-14C9 3 6 3 3 4v14c3-1 6-1 9 2 3-3 6-3 9-2V4c-3-1-6-1-9 2Z"/></svg>دليل حائل السياحي</a>
       <a href="./trip.html" data-region-link><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20v-2a5 5 0 0 1 10 0v2m2-5a4 4 0 0 1 6 3v2"/></svg>الرحلات الجماعية</a>
@@ -316,11 +317,11 @@
     <button type="button" data-map-tab="contribute"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14v11H9l-4 4Z"/><path d="M9 9h6m-6 3h4"/></svg>المساهمات</button>
     <button type="button" data-map-tab="more"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h1m6 0h1m6 0h1"/></svg>المزيد</button>
   </nav>
-  <footer class="map-footer"><span><bdi data-site-content="footer">© 2026 Talal Aalali</bdi></span><span>الإصدار <bdi>v0.3.15</bdi></span></footer>
+  <footer class="map-footer"><span><bdi data-site-content="footer">© 2026 Talal Aalali</bdi></span><span>الإصدار <bdi>v0.3.16</bdi></span></footer>
 </section>
 <section id="catalog" aria-labelledby="listing" hidden>
   <div class="section-head"><h2 id="listing">المواقع والمسارات</h2>
-  <details class="data-tools">
+  <details class="data-tools" hidden>
     <summary>أدوات البيانات</summary>
     <div class="tools">
       <button id="load-source" type="button">إعادة تحميل بيانات المنطقة</button>
@@ -385,7 +386,7 @@
   <a href="#listing"><span aria-hidden="true">▤</span>الأماكن</a>
   <a href="#trails"><span aria-hidden="true">⌁</span>المسارات</a>
 </nav>
-<footer class="wrap site-footer"><span><bdi data-site-content="footer">© 2026 Talal Aalali</bdi></span><span>الإصدار <bdi>v0.3.15</bdi></span></footer>
+<footer class="wrap site-footer"><span><bdi data-site-content="footer">© 2026 Talal Aalali</bdi></span><span>الإصدار <bdi>v0.3.16</bdi></span></footer>
 <template id="place-reviews-template">
   <details class="place-reviews">
     <summary>التقييم والتعليقات <span class="review-summary"></span></summary>

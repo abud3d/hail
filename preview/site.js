@@ -702,9 +702,8 @@ async function loadSource() {
       loading = false;
       initialized = true;
       if (route === 'place' || route === 'atlas') renderRoute();
-      $('atlas-region-status').textContent = 'تعذّر تحميل بيانات ' + HailRegions.name + '؛ حاول مجددًا من أدوات البيانات.';
-      $('status').textContent = 'تعذر جلب بيانات الخريطة. افتح أدوات البيانات لإعادة المحاولة أو لاختيار الملف من جهازك.';
-      document.querySelector('.data-tools').open = true;
+      $('atlas-region-status').textContent = 'تعذّر تحميل بيانات ' + HailRegions.name + '.';
+      $('status').textContent = 'تعذر جلب بيانات الخريطة. أعد تحميل الصفحة للمحاولة مجددًا.';
     }
   } finally {
     button.disabled = false;
